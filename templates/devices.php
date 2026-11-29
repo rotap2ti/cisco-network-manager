@@ -1,0 +1,93 @@
+<?php
+defined('ABSPATH') || exit;
+
+use CiscoNM\Admin\View;
+use CiscoNM\Database\RouterRepository;
+use CiscoNM\Support\Capabilities as C;
+
+$canManage = current_user_can(C::MANAGE_DEVICES);
+$canTerm   = current_user_can(C::TERMINAL);
+$view      = isset($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : 'list'; // phpcs:ignore WordPress.Security.NonceVerification
+$editId    = isset($_GET['id']) ? absint($_GET['id']) : 0; // phpcs:ignore WordPress.Security.NonceVerification
+
+if (in_array($view, ['add', 'edit'], true)) {
+    if (!$canManage) {
+        wp_die(esc_html__('Você não tem permissão para editar equipamentos.', 'cisco-network-manager'), 403);
+    }
+    $device = $view === 'edit' ? RouterRepository::find($editId) : null;
+    if ($view === 'edit' && !$device) {
+        echo '<div class="notice notice-error"><p>' . esc_html__('Equipamento não encontrado.', 'cisco-network-manager') . '</p></div>';
+    } else {
+        View::render('partials/device-form', ['device' => $device, 'draft' => View::takeForm('device')]);
+        return;
+    }
+}
+
+$devices = RouterRepository::all();
+?>
+<p>
+    <?php if ($canManage) : ?>
+        <a class="button button-primary" href="<?php echo esc_url(View::url('cnm-devices', ['view' => 'add'])); ?>"><?php esc_html_e('Adicionar equipamento', 'cisco-network-manager'); ?></a>
+    <?php endif; ?>
+</p>
+
+<div id="cnm-test-panel" class="cnm-panel" hidden role="status" aria-live="polite"></div>
+
+<table class="widefat striped cnm-table">
+    <thead><tr>
+        <th><?php esc_html_e('Nome', 'cisco-network-manager'); ?></th>
+        <th><?php esc_html_e('Endereço', 'cisco-network-manager'); ?></th>
+        <th><?php esc_html_e('Sistema / modelo', 'cisco-network-manager'); ?></th>
+        <th><?php esc_html_e('Estado', 'cisco-network-manager'); ?></th>
+        <th><?php esc_html_e('Chave de host', 'cisco-network-manager'); ?></th>
+        <th><?php esc_html_e('Conectividade', 'cisco-network-manager'); ?></th>
+        <th><?php esc_html_e('Ações', 'cisco-network-manager'); ?></th>
+    </tr></thead>
+    <tbody>
+    <?php if (!$devices) : ?>
+        <tr><td colspan="7"><?php esc_html_e('Nenhum equipamento cadastrado.', 'cisco-network-manager'); ?></td></tr>
+    <?php endif; ?>
+    <?php foreach ($devices as $r) :
+        $id      = (int) $r['id'];
+        $trusted = $r['host_fingerprint'] !== '';
+        ?>
+        <tr>
+            <td><strong><?php echo esc_html($r['name']); ?></strong><?php if ($r['hostname'] !== '') : ?><br><span class="description"><?php echo esc_html($r['hostname']); ?></span><?php endif; ?></td>
+            <td><code><?php echo esc_html($r['ip_address'] . ':' . (int) $r['port']); ?></code></td>
+            <td><?php echo esc_html($r['operating_system'] . ($r['model'] !== '' ? ' / ' . $r['model'] : '')); ?><br><span class="description"><?php echo esc_html($r['device_type']); ?></span></td>
+            <td><span class="cnm-pill cnm-pill--<?php echo $r['status'] === 'active' ? 'ok' : 'off'; ?>"><?php echo $r['status'] === 'active' ? esc_html__('Ativo', 'cisco-network-manager') : esc_html__('Inativo', 'cisco-network-manager'); ?></span></td>
+            <td><?php if ($trusted) : ?>
+                <span class="cnm-pill cnm-pill--ok"><?php esc_html_e('Confiada', 'cisco-network-manager'); ?></span>
+                <br><code class="cnm-fp" title="<?php echo esc_attr($r['host_fingerprint']); ?>"><?php echo esc_html(substr(chunk_split($r['host_fingerprint'], 2, ':'), 0, -1)); ?></code>
+            <?php else : ?>
+                <span class="cnm-pill cnm-pill--warn"><?php esc_html_e('Pendente', 'cisco-network-manager'); ?></span>
+            <?php endif; ?></td>
+            <td><?php
+                if ($r['last_check_ok'] === null) {
+                    echo '<span class="cnm-pill cnm-pill--off">' . esc_html__('Sem verificação', 'cisco-network-manager') . '</span>';
+                } else {
+                    echo '<span class="cnm-pill cnm-pill--' . ((int) $r['last_check_ok'] === 1 ? 'ok' : 'err') . '">' . ((int) $r['last_check_ok'] === 1 ? esc_html__('Online', 'cisco-network-manager') : esc_html__('Offline', 'cisco-network-manager')) . '</span>';
+                    echo '<br><span class="description">' . esc_html(View::localTime($r['last_check_at'])) . '</span>';
+                }
+            ?></td>
+            <td class="cnm-actions">
+                <?php if ($canManage) : ?>
+                    <button type="button" class="button cnm-test" data-id="<?php echo esc_attr($id); ?>"><?php esc_html_e('Testar conexão', 'cisco-network-manager'); ?></button>
+                <?php endif; ?>
+                <?php if ($canTerm && $trusted && $r['status'] === 'active') : ?>
+                    <a class="button" href="<?php echo esc_url(View::url('cnm-terminal', ['device' => $id])); ?>"><?php esc_html_e('Terminal', 'cisco-network-manager'); ?></a>
+                <?php endif; ?>
+                <?php if ($canManage) : ?>
+                    <a class="button" href="<?php echo esc_url(View::url('cnm-devices', ['view' => 'edit', 'id' => $id])); ?>"><?php esc_html_e('Editar', 'cisco-network-manager'); ?></a>
+                    <form method="post" action="<?php echo esc_url(View::postUrl()); ?>" class="cnm-inline" data-confirm="<?php echo esc_attr__('Excluir este equipamento? As sessões abertas nele serão encerradas.', 'cisco-network-manager'); ?>">
+                        <?php View::formFields('cnm_delete_device', 'cnm_delete_device_' . $id); ?>
+                        <input type="hidden" name="id" value="<?php echo esc_attr($id); ?>">
+                        <button type="submit" class="button button-link-delete"><?php esc_html_e('Excluir', 'cisco-network-manager'); ?></button>
+                    </form>
+                <?php endif; ?>
+            </td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+<p class="description"><?php esc_html_e('A chave de host (fingerprint) precisa ser confiada uma vez, por confirmação explícita, antes que qualquer credencial seja enviada ao equipamento.', 'cisco-network-manager'); ?></p>

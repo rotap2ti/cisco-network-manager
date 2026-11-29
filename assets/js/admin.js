@@ -1,0 +1,119 @@
+/**
+ * Cisco Network Manager — comportamentos das telas de administração:
+ * confirmações, formulário de equipamento, teste de conexão e confiança da chave de host.
+ */
+(function () {
+    'use strict';
+
+    var CNM = window.CNM;
+    if (!CNM) { return; }
+    var el = CNM.el, T = CNM.i18n;
+
+    CNM.ready(function () {
+        // Confirmação antes de enviar formulários destrutivos (data-confirm).
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            var message = form && form.getAttribute ? form.getAttribute('data-confirm') : null;
+            if (message && !window.confirm(message)) { e.preventDefault(); }
+        });
+
+        // Formulário de equipamento: mostra só o bloco do tipo de autenticação escolhido.
+        var deviceForm = document.getElementById('cnm-device-form');
+        if (deviceForm) {
+            var sync = function () {
+                var checked = deviceForm.querySelector('input[name="auth_type"]:checked');
+                var type = checked ? checked.value : 'password';
+                Array.prototype.forEach.call(deviceForm.querySelectorAll('.cnm-auth'), function (row) {
+                    row.hidden = !row.classList.contains('cnm-auth--' + type);
+                });
+            };
+            Array.prototype.forEach.call(deviceForm.querySelectorAll('input[name="auth_type"]'), function (r) {
+                r.addEventListener('change', sync);
+            });
+            sync();
+        }
+
+        // Teste de conexão (lista de equipamentos).
+        var panel = document.getElementById('cnm-test-panel');
+        if (!panel) { return; }
+
+        function show(kind, nodes) {
+            CNM.clear(panel);
+            panel.className = 'cnm-panel cnm-test cnm-test--' + kind;
+            nodes.forEach(function (n) { if (n) { panel.appendChild(n); } });
+            panel.hidden = false;
+            panel.scrollIntoView({ block: 'nearest' });
+        }
+
+        function fingerprintBox(label, value) {
+            return el('p', null, [el('strong', { text: label + ' ' }), el('code', { 'class': 'cnm-fp', text: value })]);
+        }
+
+        function trustButton(id, r, label, confirmText) {
+            return el('button', {
+                type: 'button', 'class': 'button button-primary', text: label,
+                onclick: function (e) {
+                    if (confirmText && !window.confirm(confirmText)) { return; }
+                    e.target.disabled = true;
+                    CNM.post('devices/' + id + '/trust', { fingerprint: r.fingerprint }).then(function () {
+                        return test(id);
+                    }).catch(function (err) {
+                        e.target.disabled = false;
+                        show('error', [el('p', { text: err.message })]);
+                    });
+                }
+            });
+        }
+
+        function render(id, r) {
+            switch (r.status) {
+                case 'ok': {
+                    var info = r.info || {};
+                    var rows = [];
+                    ['model', 'version', 'hostname', 'uptime'].forEach(function (k) {
+                        if (info[k]) { rows.push(el('li', null, [el('strong', { text: k + ': ' }), el('span', { text: String(info[k]) })])); }
+                    });
+                    show('ok', [
+                        el('p', null, [el('strong', { text: T.testOk }), el('span', { text: ' — ' + (r.prompt || '') + (r.privileged ? ' (privileged)' : '') })]),
+                        fingerprintBox('Fingerprint', r.fingerprint),
+                        rows.length ? el('ul', { 'class': 'cnm-list' }, rows) : null
+                    ]);
+                    break;
+                }
+                case 'untrusted':
+                    show('warn', [
+                        el('p', { text: r.message || T.trustPrompt }),
+                        fingerprintBox('Fingerprint', r.fingerprint),
+                        el('p', { 'class': 'description', text: T.trustPrompt }),
+                        trustButton(id, r, T.trust, null)
+                    ]);
+                    break;
+                case 'host_key_mismatch':
+                    show('error', [
+                        el('p', null, [el('strong', { text: r.message })]),
+                        fingerprintBox('Esperado:', r.expected),
+                        fingerprintBox('Apresentado:', r.fingerprint),
+                        el('p', { 'class': 'description', text: 'Se o equipamento foi substituído ou reinstalado, confirme o novo fingerprint por um canal seguro antes de confiar. Caso contrário, trate como possível interceptação (MITM).' }),
+                        trustButton(id, r, 'Confiar na nova chave', 'A chave de host mudou. Só confie se você substituiu/reinstalou este equipamento e conferiu o novo fingerprint. Continuar?')
+                    ]);
+                    break;
+                default:
+                    show('error', [el('p', { text: r.message || r.status })]);
+            }
+        }
+
+        function test(id) {
+            show('info', [el('p', { text: T.testing })]);
+            return CNM.post('devices/' + id + '/test').then(function (r) { render(id, r); }).catch(function (err) {
+                show('error', [el('p', { text: err.message })]);
+            });
+        }
+
+        Array.prototype.forEach.call(document.querySelectorAll('.cnm-test'), function (button) {
+            button.addEventListener('click', function () {
+                button.disabled = true;
+                test(button.getAttribute('data-id')).then(function () { button.disabled = false; });
+            });
+        });
+    });
+})();

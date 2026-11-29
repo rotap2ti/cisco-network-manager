@@ -1,0 +1,35 @@
+# Credenciais e configurações privadas
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*credentials*
+
+# Logs e sessões
+*.log
+logs/
+sessions/
+*.pid
+
+# Backups
+*.bak
+*.old
+*.orig
+*.backup
+*~
+
+# Temporários
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+*.swo
+
+# Cache
+.cache/
+.phpunit.cache/
+coverage/

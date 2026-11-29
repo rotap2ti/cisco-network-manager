@@ -1,0 +1,105 @@
+/* Cisco Network Manager — estilos das telas de administração */
+
+.cnm-wrap { --cnm-ok: #1a7f37; --cnm-err: #cf222e; --cnm-warn: #9a6700; --cnm-info: #2271b1; --cnm-off: #646970;
+    --cnm-border: #dcdcde; --cnm-bg: #fff; --cnm-muted: #646970; }
+.cnm-wrap h2 { margin-top: 1.4em; }
+.cnm-title small { font-weight: 400; color: var(--cnm-muted); }
+.cnm-title .dashicons { font-size: 28px; width: 28px; height: 28px; vertical-align: -4px; color: var(--cnm-info); }
+.cnm-nav, .cnm-subnav { margin-bottom: 16px; }
+.cnm-wrap code { background: rgba(0, 0, 0, .05); padding: 1px 5px; border-radius: 3px; }
+.cnm-wrap kbd { background: #f6f7f7; border: 1px solid var(--cnm-border); border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font-size: 12px; }
+.cnm-list { list-style: disc; margin: 4px 0 4px 20px; }
+.cnm-error { color: var(--cnm-err); }
+
+/* painéis e grades */
+.cnm-panel { background: var(--cnm-bg); border: 1px solid var(--cnm-border); border-radius: 6px; padding: 12px 16px; margin: 0 0 16px; }
+.cnm-panel h2, .cnm-panel h3 { margin: 0 0 10px; font-size: 15px; }
+.cnm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cnm-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cnm-grid .cnm-wide { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .cnm-grid, .cnm-grid--3 { grid-template-columns: minmax(0, 1fr); } }
+.cnm-scroll { overflow-x: auto; }
+.cnm-chart-box { position: relative; height: 260px; }
+.cnm-chart-box--tall { height: 340px; }
+
+/* cartões do painel */
+.cnm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.cnm-card { background: var(--cnm-bg); border: 1px solid var(--cnm-border); border-left-width: 4px; border-radius: 6px; padding: 12px 16px; }
+.cnm-card__value { font-size: 28px; font-weight: 600; line-height: 1.1; }
+.cnm-card__label { color: var(--cnm-muted); margin-top: 2px; }
+.cnm-card--ok { border-left-color: var(--cnm-ok); }
+.cnm-card--err { border-left-color: var(--cnm-err); }
+.cnm-card--info { border-left-color: var(--cnm-info); }
+.cnm-card--off { border-left-color: var(--cnm-off); }
+
+/* alertas e feeds */
+.cnm-alerts, .cnm-feed { margin: 0; padding: 0; list-style: none; }
+.cnm-alert { padding: 6px 10px; margin-bottom: 6px; border-left: 4px solid var(--cnm-info); background: #f6f7f7; }
+.cnm-alert--error { border-left-color: var(--cnm-err); }
+.cnm-alert--warning { border-left-color: var(--cnm-warn); }
+.cnm-feed li { padding: 5px 0; border-bottom: 1px solid #f0f0f1; word-break: break-word; }
+.cnm-feed__time { color: var(--cnm-muted); margin-right: 6px; font-size: 12px; }
+.cnm-feed__op { font-weight: 600; }
+
+/* selos */
+.cnm-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; color: #fff; background: var(--cnm-off); white-space: nowrap; }
+.cnm-pill--ok { background: var(--cnm-ok); }
+.cnm-pill--err { background: var(--cnm-err); }
+.cnm-pill--warn { background: var(--cnm-warn); }
+.cnm-pill--off { background: var(--cnm-off); }
+
+/* tabelas e formulários */
+.cnm-table td, .cnm-table th { vertical-align: top; }
+.cnm-actions { white-space: nowrap; }
+.cnm-actions .button, .cnm-actions form { margin: 0 4px 4px 0; }
+.cnm-inline { display: inline; }
+.cnm-fp { font-size: 11px; word-break: break-all; }
+.cnm-matrix th, .cnm-matrix td { padding: 8px 10px; }
+.cnm-center { text-align: center; }
+.cnm-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
+.cnm-logs td { font-size: 12.5px; word-break: break-word; }
+.cnm-form .form-table th { width: 240px; }
+.cnm-help { margin: 6px 0; }
+.cnm-help summary { cursor: pointer; font-weight: 600; }
+.cnm-pre { background: #1d2327; color: #e6e6e6; padding: 10px 12px; border-radius: 4px; overflow: auto; max-height: 520px; font: 12.5px/1.45 Consolas, "DejaVu Sans Mono", Menlo, monospace; white-space: pre; }
+
+/* teste de conexão */
+.cnm-test { border-left-width: 4px; }
+.cnm-test--ok { border-left-color: var(--cnm-ok); }
+.cnm-test--warn { border-left-color: var(--cnm-warn); }
+.cnm-test--error { border-left-color: var(--cnm-err); }
+.cnm-test--info { border-left-color: var(--cnm-info); }
+
+/* barra de ferramentas (terminal, consultas, monitoramento) */
+.cnm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.cnm-toolbar select { max-width: 360px; }
+.cnm-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cnm-kind[aria-selected="true"] { background: var(--cnm-info); border-color: var(--cnm-info); color: #fff; }
+.cnm-tools-status { min-height: 22px; margin: 8px 0; color: var(--cnm-muted); }
+
+/* indicador de conexão */
+.cnm-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 12px; background: #f0f0f1; font-weight: 600; }
+.cnm-status i { width: 10px; height: 10px; border-radius: 50%; background: var(--cnm-off); display: inline-block; }
+.cnm-status--on i { background: #2ecc71; box-shadow: 0 0 6px #2ecc71; }
+.cnm-status--connecting i { background: #f0b849; animation: cnm-blink 1s infinite; }
+.cnm-status--error i { background: var(--cnm-err); }
+.cnm-device-id { font-family: Consolas, "DejaVu Sans Mono", Menlo, monospace; color: var(--cnm-muted); }
+@keyframes cnm-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .cnm-status--connecting i { animation: none; } }
+
+/* terminal */
+.cnm-term-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .cnm-term-layout { grid-template-columns: minmax(0, 1fr); } }
+.cnm-term-wrap { background: #000; border: 1px solid #1f2a1f; border-radius: 6px; padding: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.cnm-term { height: 68vh; min-height: 420px; overflow: auto; }
+.cnm-term:focus-within { outline: 2px solid #39ff7a55; outline-offset: 2px; }
+.cnm-term .xterm { padding: 2px 4px; }
+.cnm-term .xterm-viewport { background-color: #000 !important; }
+.cnm-term-side { background: var(--cnm-bg); border: 1px solid var(--cnm-border); border-radius: 6px; padding: 8px 14px 14px; }
+.cnm-term-side h2 { font-size: 14px; margin: 12px 0 6px; }
+.cnm-fav-list, .cnm-hints { list-style: none; margin: 0; padding: 0; }
+.cnm-fav { padding: 6px 0; border-bottom: 1px solid #f0f0f1; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.cnm-fav__name { font-weight: 600; grid-column: 1 / -1; }
+.cnm-fav code { font-size: 12px; word-break: break-all; }
+.cnm-fav__actions { display: flex; gap: 4px; }
+.cnm-hints li { margin: 4px 0; font-size: 12.5px; }
