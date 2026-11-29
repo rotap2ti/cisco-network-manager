@@ -15,7 +15,7 @@ $devices   = RouterRepository::all('active');
             <?php foreach ($devices as $r) :
                 $trusted = $r['host_fingerprint'] !== '';
                 ?>
-                <option value="<?php echo esc_attr((int) $r['id']); ?>" <?php disabled(!$trusted); ?> <?php selected($preselect, (int) $r['id']); ?>>
+                <option value="<?php echo esc_attr((int) $r['id']); ?>" data-device-type="<?php echo esc_attr($r['device_type']); ?>" <?php disabled(!$trusted); ?> <?php selected($preselect, (int) $r['id']); ?>>
                     <?php echo esc_html($r['name'] . ' (' . $r['ip_address'] . ')' . ($trusted ? '' : ' — ' . __('chave de host não confiada', 'cisco-network-manager'))); ?>
                 </option>
             <?php endforeach; ?>
@@ -25,7 +25,7 @@ $devices   = RouterRepository::all('active');
     <div class="cnm-kinds" role="tablist" aria-label="<?php esc_attr_e('Consultas', 'cisco-network-manager'); ?>">
         <?php foreach (QueryService::kinds() as $kind => $def) : ?>
             <?php if (!current_user_can($def['cap'])) { continue; } ?>
-            <button type="button" class="button cnm-kind" role="tab" data-kind="<?php echo esc_attr($kind); ?>"><?php echo esc_html($def['label']); ?></button>
+            <button type="button" class="button cnm-kind" role="tab" data-kind="<?php echo esc_attr($kind); ?>" data-device-types="<?php echo esc_attr(implode(',', $def['device_types'] ?? [])); ?>"><?php echo esc_html($def['label']); ?></button>
         <?php endforeach; ?>
     </div>
 

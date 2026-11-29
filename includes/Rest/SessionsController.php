@@ -42,6 +42,7 @@ final class SessionsController extends BaseController
                 'type' => ['type' => 'string', 'required' => true, 'enum' => ['line', 'help', 'complete', 'raw', 'interrupt']],
                 'line' => ['type' => 'string', 'default' => ''],
                 'data' => ['type' => 'string', 'default' => ''],
+                'favorite_id' => ['type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint'],
             ],
         ]);
         register_rest_route(self::NS, '/sessions/' . self::TOKEN_RE, [
@@ -74,7 +75,7 @@ final class SessionsController extends BaseController
 
     public function input(\WP_REST_Request $req)
     {
-        $payload = ['line' => (string) $req->get_param('line'), 'data' => (string) $req->get_param('data')];
+        $payload = ['line' => (string) $req->get_param('line'), 'data' => (string) $req->get_param('data'), 'favorite_id' => (int) $req->get_param('favorite_id')];
         return $this->json(SessionManager::input((string) $req['token'], get_current_user_id(), (string) $req['type'], $payload));
     }
 

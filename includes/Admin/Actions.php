@@ -97,21 +97,40 @@ final class Actions
     {
         self::guard(C::TERMINAL, 'cnm_save_favorite');
         $name    = mb_substr(sanitize_text_field(wp_unslash(isset($_POST['name']) ? $_POST['name'] : '')), 0, 100); // phpcs:ignore WordPress.Security.NonceVerification
-        $command = trim((string) wp_unslash(isset($_POST['command']) ? $_POST['command'] : '')); // phpcs:ignore WordPress.Security.NonceVerification
+        $rawCommand = (string) wp_unslash(isset($_POST['command']) ? $_POST['command'] : ''); // phpcs:ignore WordPress.Security.NonceVerification
+        $commands = [];
+        foreach (preg_split('/\\r\\n|\\r|\\n/', $rawCommand) as $line) {
+            $line = trim($line);
+            if ($line !== '') { $commands[] = $line; }
+        }
+        $command = implode("\n", $commands);
         $desc    = mb_substr(sanitize_text_field(wp_unslash(isset($_POST['description']) ? $_POST['description'] : '')), 0, 255); // phpcs:ignore WordPress.Security.NonceVerification
+        $type    = isset($_POST['device_type']) ? sanitize_key(wp_unslash($_POST['device_type'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+        $id      = isset($_POST['id']) ? absint($_POST['id']) : 0; // phpcs:ignore WordPress.Security.NonceVerification
         $shared  = !empty($_POST['shared']) && current_user_can(C::MANAGE_SETTINGS); // phpcs:ignore WordPress.Security.NonceVerification
 
-        if ($name === '' || $command === '') {
-            View::flash('error', __('Informe o nome e o comando.', 'cisco-network-manager'));
-        } elseif (!CommandPolicy::isCleanLine($command)) {
-            View::flash('error', __('Comando inválido: não use "?", caracteres de controle ou mais de 500 caracteres.', 'cisco-network-manager'));
+        $invalid = $type !== '' && !in_array($type, DeviceService::TYPE_LIST, true);
+        foreach ($commands as $line) {
+            if (strlen($line) > 500 || !CommandPolicy::isCleanLine($line) || Redactor::command($line) !== $line) { $invalid = true; break; }
+        }
+        $existing = $id ? FavoriteRepository::find($id) : null;
+        if ($id && (!$existing || ((int) $existing['user_id'] !== get_current_user_id() && !((int) $existing['user_id'] === 0 && current_user_can(C::MANAGE_SETTINGS))))) {
+            View::flash('error', __('Você não pode editar este favorito.', 'cisco-network-manager'));
+        } elseif ($name === '' || !$commands) {
+            View::flash('error', __('Informe o nome e ao menos um comando.', 'cisco-network-manager'));
+        } elseif (strlen($command) > 5000 || count($commands) > 100 || $invalid) {
+            View::flash('error', __('Comando inválido, incompatível ou contendo possível segredo.', 'cisco-network-manager'));
         } elseif (Redactor::command($command) !== $command) {
             View::flash('error', __('O comando parece conter uma senha ou segredo. Favoritos são guardados em texto e não devem conter credenciais.', 'cisco-network-manager'));
-        } elseif (count(FavoriteRepository::forUser(get_current_user_id())) >= 200) {
+        } elseif (!$id && count(FavoriteRepository::forUser(get_current_user_id())) >= 200) {
             View::flash('error', __('Limite de favoritos atingido.', 'cisco-network-manager'));
         } else {
-            FavoriteRepository::insert($shared ? 0 : get_current_user_id(), $name, $command, $desc);
-            View::flash('success', __('Favorito salvo.', 'cisco-network-manager'));
+            if ($id) {
+                FavoriteRepository::update($id, $name, $command, $desc, $type);
+            } else {
+                FavoriteRepository::insert($shared ? 0 : get_current_user_id(), $name, $command, $desc, $type);
+            }
+            View::flash('success', $id ? __('Favorito atualizado.', 'cisco-network-manager') : __('Favorito salvo.', 'cisco-network-manager'));
         }
         self::redirect('cnm-favorites');
     }

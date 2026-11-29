@@ -17,7 +17,7 @@ $perm      = \CiscoNM\Support\Capabilities::terminalPerms(get_current_user_id())
             <?php foreach ($devices as $r) :
                 $trusted = $r['host_fingerprint'] !== '';
                 ?>
-                <option value="<?php echo esc_attr((int) $r['id']); ?>" <?php disabled(!$trusted); ?> <?php selected($preselect, (int) $r['id']); ?>>
+                <option value="<?php echo esc_attr((int) $r['id']); ?>" data-device-type="<?php echo esc_attr($r['device_type']); ?>" <?php disabled(!$trusted); ?> <?php selected($preselect, (int) $r['id']); ?>>
                     <?php echo esc_html($r['name'] . ' (' . $r['ip_address'] . ')' . ($trusted ? '' : ' — ' . __('chave de host não confiada', 'cisco-network-manager'))); ?>
                 </option>
             <?php endforeach; ?>

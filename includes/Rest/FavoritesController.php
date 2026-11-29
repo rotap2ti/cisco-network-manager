@@ -21,7 +21,7 @@ final class FavoritesController extends BaseController
     public function index()
     {
         $rows = array_map(static function ($f) {
-            return ['id' => (int) $f['id'], 'name' => $f['name'], 'command' => $f['command'], 'description' => $f['description'], 'shared' => (int) $f['user_id'] === 0];
+            return ['id' => (int) $f['id'], 'name' => $f['name'], 'command' => $f['command'], 'device_type' => $f['device_type'] ?? '', 'description' => $f['description'], 'shared' => (int) $f['user_id'] === 0];
         }, FavoriteRepository::forUser(get_current_user_id()));
         return $this->json(['favorites' => $rows]);
     }

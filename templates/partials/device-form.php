@@ -37,13 +37,13 @@ $authType    = $val('auth_type', 'password');
             <td><input type="text" id="cnm-hostname" name="hostname" class="regular-text" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" value="<?php echo esc_attr($val('hostname')); ?>">
                 <p class="description"><?php esc_html_e('Informativo. A conexão usa sempre o endereço IP cadastrado.', 'cisco-network-manager'); ?></p></td></tr>
         <tr><th scope="row"><label for="cnm-ip"><?php esc_html_e('Endereço IP', 'cisco-network-manager'); ?> *</label></th>
-            <td><input type="text" id="cnm-ip" name="ip_address" class="regular-text" maxlength="45" required value="<?php echo esc_attr($val('ip_address')); ?>" inputmode="decimal">
-                <p class="description"><?php esc_html_e('Alterar o IP ou a porta invalida a chave de host confiada.', 'cisco-network-manager'); ?></p></td></tr>
+            <td><input type="text" id="cnm-ip" name="ip_address" class="regular-text" maxlength="191" required value="<?php echo esc_attr($val('ip_address')); ?>">
+                <p class="description"><?php esc_html_e('Informe IP ou hostname com ou sem http:// ou https://. Uma porta escrita no endereço prevalece sobre Porta SSH. Alterar o destino invalida a chave de host confiada.', 'cisco-network-manager'); ?></p></td></tr>
         <tr><th scope="row"><label for="cnm-port"><?php esc_html_e('Porta SSH', 'cisco-network-manager'); ?></label></th>
             <td><input type="number" id="cnm-port" name="port" min="1" max="65535" class="small-text" value="<?php echo esc_attr($val('port', '22')); ?>"></td></tr>
         <tr><th scope="row"><label for="cnm-type"><?php esc_html_e('Tipo', 'cisco-network-manager'); ?></label></th>
             <td><select id="cnm-type" name="device_type">
-                <?php foreach (['router' => 'Router', 'switch' => 'Switch', 'cme' => 'CME (telefonia)', 'other' => 'Outro'] as $k => $label) : ?>
+                <?php foreach (DeviceService::TYPE_LABELS as $k => $label) : ?>
                     <option value="<?php echo esc_attr($k); ?>" <?php selected($val('device_type', 'router'), $k); ?>><?php echo esc_html($label); ?></option>
                 <?php endforeach; ?>
             </select></td></tr>

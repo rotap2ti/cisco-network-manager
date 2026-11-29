@@ -11,6 +11,7 @@ namespace CiscoNM\Services;
 
 use CiscoNM\Database\RouterRepository;
 use CiscoNM\Database\SessionRepository;
+use CiscoNM\Database\FavoriteRepository;
 use CiscoNM\Session\IpcClient;
 use CiscoNM\Session\Launcher;
 use CiscoNM\Support\Capabilities;
@@ -174,6 +175,19 @@ final class SessionManager
         if (!user_can($userId, Capabilities::TERMINAL)) {
             self::close($s, 'permission_revoked');
             return new \WP_Error('cnm_forbidden', __('Permissão revogada: sessão encerrada.', 'cisco-network-manager'), ['status' => 403]);
+        }
+
+        if ($type === 'line' && !empty($payload['favorite_id'])) {
+            $fav = FavoriteRepository::find((int) $payload['favorite_id']);
+            $router = RouterRepository::find((int) $s['router_id']);
+            $allowed = false;
+            foreach (FavoriteRepository::forUser($userId) as $available) { if ((int) $available['id'] === (int) $payload['favorite_id']) { $allowed = true; break; } }
+            $favoriteLines = $fav ? preg_split('/\\r\\n|\\r|\\n/', (string) $fav['command']) : [];
+            $lineAllowed = false;
+            foreach ($favoriteLines as $favoriteLine) { if (trim($favoriteLine) === trim((string) ($payload['line'] ?? ''))) { $lineAllowed = true; break; } }
+            if (!$fav || !$router || !$allowed || !$lineAllowed || (!empty($fav['device_type']) && $fav['device_type'] !== $router['device_type'])) {
+                return new \WP_Error('cnm_favorite_type', __('Este favorito não é compatível com o equipamento da sessão.', 'cisco-network-manager'), ['status' => 403]);
+            }
         }
 
         $req = ['op' => self::INPUT_OPS[$type]];

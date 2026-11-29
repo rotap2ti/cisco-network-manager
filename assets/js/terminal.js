@@ -60,6 +60,7 @@
     // ------------------------------------------------------------------ aplicação
 
     function App() {
+        var self = this;
         var $ = function (id) { return document.getElementById(id); };
         this.ui = {
             select: $('cnm-device'), connect: $('cnm-connect'), reconnect: $('cnm-reconnect'), disconnect: $('cnm-disconnect'),
@@ -86,6 +87,7 @@
         this.lastDevice = 0;
         this.resetSession();
         this.bind();
+        if (this.ui.select) { this.ui.select.addEventListener('change', function () { self.loadFavorites(); }); }
         this.setStatus('off', T.disconnected);
         this.updateUi();
         this.loadFavorites();
@@ -422,10 +424,12 @@
     App.prototype.flushTypeahead = function () {
         if (!this.editing) { return; }
         if (this.queue.length) {
-            var line = this.queue.shift();
+            if (typeof this.queue[0] !== 'string' && this.queue[0].favoriteId && this.mode !== 'prompt') { return; }
+            var queued = this.queue.shift();
+            var line = typeof queued === 'string' ? queued : queued.line;
             this.updateQueueInfo();
             this.editing = false;
-            if (this.mode === 'prompt') { this.sendLine(line); } else { this.sendRaw(line + '\r'); }
+            if (this.mode === 'prompt') { this.sendLine(line, typeof queued === 'string' ? 0 : queued.favoriteId); } else { this.sendRaw(line + '\r'); }
             return;
         }
         if (this.pending) {
@@ -526,7 +530,7 @@
         this.editing = false;
         var erase = ed.echo ? this.w(ed.erase(prev.cur)) : Promise.resolve();
         erase.then(function () {
-            if (kind === 'prompt') { self.sendLine(line); } else { self.sendRaw(line + '\r'); }
+            if (kind === 'prompt') { self.sendLine(line, self.favoriteInFlight || 0); self.favoriteInFlight = 0; } else { self.sendRaw(line + '\r'); }
         });
     };
 
@@ -546,6 +550,12 @@
     };
 
     App.prototype.inputFailed = function (err, restore) {
+        if (err.code === 'cnm_favorite_type') {
+            this.queue = [];
+            this.updateQueueInfo();
+            this.say(err.message, 'error');
+            return;
+        }
         if (err.status === 404 || err.status === 410 || err.status === 403) {
             this.onClosed('lost', err.message);
             return;
@@ -554,12 +564,12 @@
         this.say(err.message, 'error');
     };
 
-    App.prototype.sendLine = function (line) {
+    App.prototype.sendLine = function (line, favoriteId) {
         var self = this;
         this.mode = 'busy';
         this.editing = false;
         this.updateUi();
-        this.input({ type: 'line', line: line }).then(function (r) {
+        this.input({ type: 'line', line: line, favorite_id: favoriteId || 0 }).then(function (r) {
             if (r.ok === false) {
                 if (r.error === 'closed') { self.offerState(r.st, true); return; }
                 // não estava no prompt: devolve a linha ao usuário e espera o estado real
@@ -707,12 +717,15 @@
             var items = (r && r.favorites) || [];
             if (!items.length) { list.appendChild(el('li', { 'class': 'description', text: T.noFavorites })); return; }
             items.forEach(function (f) {
+                var selected = self.ui.select && self.ui.select.options[self.ui.select.selectedIndex];
+                var deviceType = selected ? selected.getAttribute('data-device-type') : '';
+                var compatible = !f.device_type || !deviceType || f.device_type === deviceType;
                 var li = el('li', { 'class': 'cnm-fav' }, [
                     el('div', { 'class': 'cnm-fav__name', text: f.name, title: f.description || '' }),
                     el('code', { text: f.command }),
                     el('div', { 'class': 'cnm-fav__actions' }, [
-                        el('button', { type: 'button', 'class': 'button button-small', text: '↵', title: T.run, onclick: function () { self.useCommand(f.command, true); } }),
-                        el('button', { type: 'button', 'class': 'button button-small', text: '⇥', title: 'Inserir', onclick: function () { self.useCommand(f.command, false); } })
+                        el('button', { type: 'button', 'class': 'button button-small', text: '↵', title: T.run, disabled: !compatible, onclick: function () { self.useCommand(f.command, true, f.id); } }),
+                        el('button', { type: 'button', 'class': 'button button-small', text: '⇥', title: 'Inserir', disabled: !compatible, onclick: function () { self.useCommand(f.command, false, f.id); } })
                     ])
                 ]);
                 list.appendChild(li);
@@ -724,22 +737,28 @@
     };
 
     /** Favorito: só texto. Passa pela mesma edição/validação de qualquer linha digitada. */
-    App.prototype.useCommand = function (command, run) {
+    App.prototype.useCommand = function (command, run, favoriteId) {
         var ed = this.editor;
         if (!this.session || this.mode === 'closed') { return; }
+        var lines = String(command).split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+        if (!lines.length) { return; }
+        if (run && this.queue.length + lines.length > 100) { this.say('O limite da fila é 100 comandos.', 'error'); return; }
         if (this.mode === 'prompt' && this.editing) {
             var prev = ed.screen();
-            ed.set(command);
+            ed.set(lines[0]);
             if (run) {
                 var line = ed.take();
+                this.favoriteInFlight = favoriteId || 0;
                 this.submit(line, prev);
+                for (var n = 1; n < lines.length && this.queue.length < 100; n++) { this.queue.push({ line: lines[n], favoriteId: favoriteId || 0 }); }
             } else {
                 this.w(ed.render(prev));
             }
         } else if (run) {
-            if (this.queue.length < 100) { this.queue.push(command); this.updateQueueInfo(); }
+            for (var i = 0; i < lines.length && this.queue.length < 100; i++) { this.queue.push({ line: lines[i], favoriteId: favoriteId || 0 }); }
+            this.updateQueueInfo();
         } else {
-            this.pending = command;
+            this.pending = lines[0];
         }
         this.term.focus();
     };

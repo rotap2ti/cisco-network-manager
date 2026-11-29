@@ -48,7 +48,7 @@ final class QueryService
             'neighbors' => ['label' => 'Vizinhos', 'cap' => Capabilities::VIEW, 'commands' => [
                 ['show cdp neighbors detail', 'cdpDetail'], ['show lldp neighbors detail', 'lldpDetail'],
             ]],
-            'vlans' => ['label' => 'VLANs', 'cap' => Capabilities::VIEW, 'commands' => [['show vlan brief', 'vlanBrief']]],
+            'vlans' => ['label' => 'VLANs', 'cap' => Capabilities::VIEW, 'device_types' => ['switch'], 'commands' => [['show vlan brief', 'vlanBrief']]],
         ];
     }
 
@@ -68,6 +68,9 @@ final class QueryService
         $router = RouterRepository::find($routerId);
         if (!$router || $router['status'] !== 'active') {
             return new \WP_Error('cnm_router', __('Equipamento não encontrado ou inativo.', 'cisco-network-manager'), ['status' => 404]);
+        }
+        if (!empty($def['device_types']) && !in_array($router['device_type'], $def['device_types'], true)) {
+            return new \WP_Error('cnm_incompatible', __('Esta consulta não é compatível com o tipo do equipamento.', 'cisco-network-manager'), ['status' => 400]);
         }
         if ($router['host_fingerprint'] === '') {
             return new \WP_Error('cnm_untrusted', __('A chave de host ainda não foi confiada (Equipamentos > Testar conexão).', 'cisco-network-manager'), ['status' => 409]);

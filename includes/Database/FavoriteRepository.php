@@ -30,13 +30,19 @@ final class FavoriteRepository
         return $row ?: null;
     }
 
-    public static function insert($userId, $name, $command, $description)
+    public static function insert($userId, $name, $command, $description, $deviceType = '')
     {
         global $wpdb;
         $ok = $wpdb->insert(self::t(), [
-            'user_id' => (int) $userId, 'name' => $name, 'command' => $command, 'description' => $description, 'created_at' => Schema::now(),
+            'user_id' => (int) $userId, 'name' => $name, 'command' => $command, 'description' => $description, 'device_type' => $deviceType, 'created_at' => Schema::now(),
         ]);
         return $ok ? (int) $wpdb->insert_id : 0;
+    }
+
+    public static function update($id, $name, $command, $description, $deviceType)
+    {
+        global $wpdb;
+        return $wpdb->update(self::t(), ['name' => $name, 'command' => $command, 'description' => $description, 'device_type' => $deviceType], ['id' => (int) $id]) !== false;
     }
 
     public static function delete($id)
@@ -59,10 +65,10 @@ final class FavoriteRepository
             ['CPU', 'show processes cpu', 'Utilização de CPU'],
             ['Memória', 'show processes memory', 'Utilização de memória'],
             ['Vizinhos CDP', 'show cdp neighbors', 'Vizinhos CDP'],
-            ['VLANs', 'show vlan brief', 'VLANs (switches)'],
+            ['VLANs', 'show vlan brief', 'VLANs (switches)', 'switch'],
         ];
         foreach ($defaults as $d) {
-            self::insert(0, $d[0], $d[1], $d[2]);
+            self::insert(0, $d[0], $d[1], $d[2], isset($d[3]) ? $d[3] : '');
         }
     }
 }

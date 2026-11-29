@@ -101,5 +101,6 @@
 .cnm-fav { padding: 6px 0; border-bottom: 1px solid #f0f0f1; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
 .cnm-fav__name { font-weight: 600; grid-column: 1 / -1; }
 .cnm-fav code { font-size: 12px; word-break: break-all; }
+.cnm-favorite-commands { white-space: pre-wrap; }
 .cnm-fav__actions { display: flex; gap: 4px; }
 .cnm-hints li { margin: 4px 0; font-size: 12.5px; }

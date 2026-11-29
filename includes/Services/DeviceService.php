@@ -19,6 +19,7 @@ final class DeviceService
 {
     const OS_LIST   = ['IOS', 'IOS-XE', 'CME'];
     const TYPE_LIST = ['router', 'switch', 'cme', 'other'];
+    const TYPE_LABELS = ['router' => 'Router', 'switch' => 'Switch', 'cme' => 'CME (telefonia)', 'other' => 'Outro'];
 
     /**
      * Valida/sanitiza o formulário e produz a linha para gravação (segredos já criptografados).
@@ -39,13 +40,15 @@ final class DeviceService
         if ($name === '') {
             $errors[] = __('Informe o nome do equipamento.', 'cisco-network-manager');
         }
-        $ip = trim(isset($in['ip_address']) ? (string) $in['ip_address'] : '');
-        if (!IpGuard::isValidIp($ip)) {
-            $errors[] = __('Endereço IP inválido.', 'cisco-network-manager');
+        $ipInput = trim(isset($in['ip_address']) ? (string) $in['ip_address'] : '');
+        $addressPort = null;
+        $ip = self::normalizeHost($ipInput, $addressPort);
+        if ($ip === '') {
+            $errors[] = __('Endereço IP ou hostname inválido.', 'cisco-network-manager');
         } elseif (!IpGuard::targetAllowed($ip)) {
             $errors[] = __('Este IP está fora das faixas de destino permitidas (Configurações).', 'cisco-network-manager');
         }
-        $port = isset($in['port']) && $in['port'] !== '' ? (int) $in['port'] : 22;
+        $port = $addressPort !== null ? $addressPort : (isset($in['port']) && $in['port'] !== '' ? (int) $in['port'] : 22);
         if ($port < 1 || $port > 65535) {
             $errors[] = __('Porta SSH inválida.', 'cisco-network-manager');
         }
@@ -119,6 +122,26 @@ final class DeviceService
             return new \WP_Error('cnm_invalid_device', implode(' ', $errors), ['status' => 400]);
         }
         return $row;
+    }
+
+    /** Normaliza URL/host para o nome usado por SSH; porta explícita no endereço prevalece. */
+    private static function normalizeHost($input, &$port)
+    {
+        $port = null;
+        $host = trim((string) $input);
+        if (preg_match('/[\\x00-\\x20\\\\?#]/', $host)) { return ''; }
+        $host = preg_replace('#^https?://#i', '', $host);
+        $host = rtrim($host, '/');
+        if ($host === '' || strpos($host, '/') !== false) { return ''; }
+        if (preg_match('/^\\[([0-9a-f:]+)\\](?::([0-9]{1,5}))?$/i', $host, $m)) {
+            $host = $m[1];
+            if (isset($m[2]) && $m[2] !== '') { $port = (int) $m[2]; }
+        } elseif (preg_match('/^(.+):([0-9]{1,5})$/', $host, $m) && strpos($m[1], ':') === false) {
+            $host = $m[1]; $port = (int) $m[2];
+        }
+        if (IpGuard::isValidIp($host)) { return $host; }
+        if (strlen($host) > 191 || !preg_match('/^(?=.{1,191}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*$/', $host)) { return ''; }
+        return strtolower($host);
     }
 
     /** @return int|\WP_Error id do equipamento */

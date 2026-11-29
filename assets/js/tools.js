@@ -17,6 +17,16 @@
         var statusBox = document.getElementById('cnm-tools-status');
         var result = document.getElementById('cnm-tools-result');
         var buttons = Array.prototype.slice.call(root.querySelectorAll('.cnm-kind'));
+        function filterButtons() {
+            var option = select.options[select.selectedIndex];
+            var type = option ? option.getAttribute('data-device-type') : '';
+            buttons.forEach(function (b) {
+                var types = (b.getAttribute('data-device-types') || '').split(',').filter(Boolean);
+                b.hidden = !!(type && types.length && types.indexOf(type) === -1);
+            });
+        }
+        select.addEventListener('change', filterButtons);
+        filterButtons();
         var token = 0;
 
         function setBusy(busy) {

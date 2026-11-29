@@ -7,7 +7,7 @@ namespace CiscoNM\Database;
 
 final class Schema
 {
-    const DB_VERSION = '1.0.0';
+    const DB_VERSION = '1.1.0';
     const OPTION     = 'cnm_db_version';
 
     public static function table($name)
@@ -37,7 +37,7 @@ final class Schema
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   name varchar(100) NOT NULL,
   hostname varchar(100) NOT NULL DEFAULT '',
-  ip_address varchar(45) NOT NULL,
+  ip_address varchar(191) NOT NULL,
   port smallint(5) unsigned NOT NULL DEFAULT 22,
   vendor varchar(30) NOT NULL DEFAULT 'Cisco',
   username varchar(100) NOT NULL,
@@ -118,12 +118,18 @@ final class Schema
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL DEFAULT 0,
   name varchar(100) NOT NULL,
-  command varchar(500) NOT NULL,
+  command text NOT NULL,
   description varchar(255) NOT NULL DEFAULT '',
+  device_type varchar(30) NOT NULL DEFAULT '',
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY user_id (user_id)
 ) {$charset};");
+
+        // Favorito padrão de VLAN é específico para switches; migra apenas a linha original ainda sem tipo.
+        $wpdb->update($favorites, ['device_type' => 'switch'], [
+            'user_id' => 0, 'name' => 'VLANs', 'command' => 'show vlan brief', 'description' => 'VLANs (switches)', 'device_type' => '',
+        ]);
 
         update_option(self::OPTION, self::DB_VERSION, false);
     }
