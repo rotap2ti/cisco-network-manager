@@ -1,6 +1,8 @@
 <?php
 /**
  * Plugin Name:       Cisco Network Manager
+ * Author:             Rota Paralela
+ * Author URI:         https://rotaparalela.com.br/
  * Description:       Gerencia roteadores e switches Cisco (IOS, IOS-XE, CME, Catalyst) por SSH direto, usando somente a extensão PHP ssh2: terminal web interativo com sessão persistente, consultas, monitoramento, auditoria e controle de acesso.
  * Version:           1.0.0
  * Requires at least: 5.8

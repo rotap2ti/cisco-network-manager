@@ -28,6 +28,7 @@ Thumbs.db
 *.tmp
 *.swp
 *.swo
+AGENTS.md
 
 # Cache
 .cache/
