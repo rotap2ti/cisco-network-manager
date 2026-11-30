@@ -25,12 +25,21 @@ final class Crypto
     public static function keySource()
     {
         if (defined('CNM_ENCRYPTION_KEY') && CNM_ENCRYPTION_KEY !== '') {
-            return 'constant';
+            return self::isValidKey(CNM_ENCRYPTION_KEY) ? 'constant' : 'invalid';
         }
         if (defined('CNM_KEY_FILE') && is_readable(CNM_KEY_FILE)) {
-            return 'file';
+            return self::isValidKey(self::readKeyFile(CNM_KEY_FILE)) ? 'file' : 'invalid';
         }
-        return is_readable(self::defaultKeyFile()) ? 'generated' : 'missing';
+        if (is_readable(self::defaultKeyFile())) {
+            return self::isValidKey(self::readKeyFile(self::defaultKeyFile())) ? 'generated' : 'invalid';
+        }
+        return 'missing';
+    }
+
+    private static function isValidKey($b64)
+    {
+        $raw = base64_decode(trim((string) $b64), true);
+        return $raw !== false && strlen($raw) === 32;
     }
 
     public static function defaultKeyFile()
@@ -75,7 +84,7 @@ final class Crypto
         } elseif (is_readable(self::defaultKeyFile())) {
             $b64 = self::readKeyFile(self::defaultKeyFile());
         }
-        $raw = base64_decode($b64, true);
+        $raw = base64_decode(trim($b64), true);
         if ($raw === false || strlen($raw) !== 32) {
             throw new \RuntimeException('Chave de criptografia ausente ou inválida (32 bytes em base64).');
         }

@@ -166,7 +166,7 @@ sudo apt install php-ssh2 && sudo systemctl restart php8.3-fpm apache2
 
 1. Baixe `cisco-network-manager.zip` (aba Releases).
 2. No WordPress, acesse **Plugins → Adicionar novo → Enviar plugin** e ative-o.
-3. Defina a chave de criptografia no `wp-config.php` (recomendado):
+3. A ativação gera automaticamente a chave em `wp-content/cnm-secrets/encryption-key.php`, fora do banco de dados. Em produção, prefira definir a chave no `wp-config.php` (o plugin não altera esse arquivo):
 
    ```php
    // php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'

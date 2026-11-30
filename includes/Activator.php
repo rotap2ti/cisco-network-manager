@@ -22,7 +22,9 @@ final class Activator
 
         if (Crypto::available()) {
             try {
-                Crypto::ensureKey();
+                if (!Crypto::ensureKey()) {
+                    throw new \RuntimeException('Não foi possível criar a chave de criptografia. Verifique as permissões de escrita de wp-content/cnm-secrets ou defina CNM_ENCRYPTION_KEY no wp-config.php.');
+                }
             } catch (\Throwable $e) {
                 set_transient('cnm_activation_error', $e->getMessage(), HOUR_IN_SECONDS);
             }

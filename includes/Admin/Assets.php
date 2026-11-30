@@ -61,7 +61,7 @@ final class Assets
             'pollWait'   => (int) $s['poll_wait'],
             'cols'       => (int) $s['term_cols'],
             'rows'       => (int) $s['term_rows'],
-            'pages'      => ['terminal' => View::url('cnm-terminal'), 'devices' => View::url('cnm-devices')],
+            'pages'      => ['terminal' => View::url('cnm-terminal'), 'devices' => View::url('cnm-devices'), 'logs' => View::url('cnm-logs')],
             'can'        => [
                 'manageDevices'  => current_user_can(C::MANAGE_DEVICES),
                 'manageSessions' => current_user_can(C::MANAGE_SESSIONS),
@@ -91,6 +91,7 @@ final class Assets
             'truncated'       => __('Saída truncada.', 'cisco-network-manager'),
             'run'             => __('Executar', 'cisco-network-manager'),
             'rawOutput'       => __('Saída bruta', 'cisco-network-manager'),
+            'pageView'        => __('Visualizar como página', 'cisco-network-manager'),
             'testing'         => __('Testando…', 'cisco-network-manager'),
             'testOk'          => __('Conexão OK', 'cisco-network-manager'),
             'trustPrompt'     => __('Confirme que o fingerprint abaixo é o do equipamento (compare por um canal seguro, por exemplo "show ip ssh" no console) e então confie nele.', 'cisco-network-manager'),

@@ -89,10 +89,11 @@ final class Requirements
         $add('mbstring', __('Extensão mbstring', 'cisco-network-manager'), extension_loaded('mbstring'), 'warning');
 
         $src = Crypto::available() ? Crypto::keySource() : 'missing';
-        $add('crypto_key', __('Chave de criptografia fora do banco de dados', 'cisco-network-manager'), $src !== 'missing', 'error',
+        $add('crypto_key', __('Chave de criptografia fora do banco de dados', 'cisco-network-manager'), $src !== 'missing' && $src !== 'invalid', 'error',
             $src === 'constant' ? __('Definida por CNM_ENCRYPTION_KEY (wp-config.php).', 'cisco-network-manager')
-                : ($src === 'missing' ? __('Ausente. Defina CNM_ENCRYPTION_KEY no wp-config.php.', 'cisco-network-manager')
-                    : __('Arquivo em wp-content/cnm-secrets (o .htaccess só protege o Apache: no nginx bloqueie esse caminho). Recomenda-se CNM_ENCRYPTION_KEY no wp-config.php (fora do diretório web).', 'cisco-network-manager')));
+                : ($src === 'invalid' ? __('A chave configurada não é válida. Use base64 de exatamente 32 bytes em CNM_ENCRYPTION_KEY ou no arquivo de chave.', 'cisco-network-manager')
+                    : ($src === 'missing' ? __('Ausente. Ao ativar o plugin, ele tenta gerar uma chave em wp-content/cnm-secrets/encryption-key.php. Se falhar, verifique as permissões ou defina CNM_ENCRYPTION_KEY no wp-config.php.', 'cisco-network-manager')
+                        : __('Arquivo em wp-content/cnm-secrets (o .htaccess só protege o Apache: no nginx bloqueie esse caminho). Recomenda-se CNM_ENCRYPTION_KEY em wp-config.php (fora do diretório web).', 'cisco-network-manager'))));
 
         $rt = Runtime::check();
         $add('runtime', __('Diretório de execução seguro (0700)', 'cisco-network-manager'), $rt['ok'], 'error', $rt['message']);

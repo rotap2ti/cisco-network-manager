@@ -175,6 +175,7 @@ $form = static function ($inner) use ($tab) {
         $labels = [
             'constant' => __('Chave definida em CNM_ENCRYPTION_KEY (wp-config.php) — recomendado.', 'cisco-network-manager'),
             'file'     => __('Chave em arquivo fora do banco (CNM_KEY_FILE ou wp-content/cnm-secrets; o .htaccess só protege o Apache — no nginx bloqueie esse caminho). Prefira CNM_ENCRYPTION_KEY em wp-config.php.', 'cisco-network-manager'),
+            'invalid'  => __('A chave configurada é inválida: deve ser base64 de exatamente 32 bytes. Corrija a definição antes de usar credenciais.', 'cisco-network-manager'),
             'missing'  => __('Nenhuma chave disponível.', 'cisco-network-manager'),
         ];
         echo esc_html(isset($labels[$src]) ? $labels[$src] : $labels['file']);

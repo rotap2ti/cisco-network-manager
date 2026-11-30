@@ -33,6 +33,12 @@ $devices = RouterRepository::all();
 
 <div id="cnm-test-panel" class="cnm-panel" hidden role="status" aria-live="polite"></div>
 
+<p class="cnm-device-search-wrap">
+    <label for="cnm-device-search"><strong><?php esc_html_e('Pesquisar equipamentos', 'cisco-network-manager'); ?></strong></label>
+    <input type="search" id="cnm-device-search" class="regular-text" autocomplete="off" placeholder="<?php esc_attr_e('Nome, IP, sistema ou chave de host', 'cisco-network-manager'); ?>">
+    <span id="cnm-device-search-count" class="description" aria-live="polite"></span>
+</p>
+
 <table class="widefat striped cnm-table">
     <thead><tr>
         <th><?php esc_html_e('Nome', 'cisco-network-manager'); ?></th>
@@ -45,13 +51,13 @@ $devices = RouterRepository::all();
     </tr></thead>
     <tbody>
     <?php if (!$devices) : ?>
-        <tr><td colspan="7"><?php esc_html_e('Nenhum equipamento cadastrado.', 'cisco-network-manager'); ?></td></tr>
+        <tr class="cnm-device-empty"><td colspan="7"><?php esc_html_e('Nenhum equipamento cadastrado.', 'cisco-network-manager'); ?></td></tr>
     <?php endif; ?>
     <?php foreach ($devices as $r) :
         $id      = (int) $r['id'];
         $trusted = $r['host_fingerprint'] !== '';
         ?>
-        <tr>
+        <tr class="cnm-device-row" data-search="<?php echo esc_attr(mb_strtolower(implode(' ', [$r['name'], $r['hostname'], $r['ip_address'], $r['operating_system'], $r['model'], $r['auth_type'], $r['host_fingerprint'], $r['host_fingerprint'] !== '' ? 'confiada' : 'pendente']))); ?>">
             <td><strong><?php echo esc_html($r['name']); ?></strong><?php if ($r['hostname'] !== '') : ?><br><span class="description"><?php echo esc_html($r['hostname']); ?></span><?php endif; ?></td>
             <td><code><?php echo esc_html($r['ip_address'] . ':' . (int) $r['port']); ?></code></td>
             <td><?php echo esc_html($r['operating_system'] . ($r['model'] !== '' ? ' / ' . $r['model'] : '')); ?><br><span class="description"><?php echo esc_html($r['device_type']); ?></span></td>
@@ -71,23 +77,29 @@ $devices = RouterRepository::all();
                 }
             ?></td>
             <td class="cnm-actions">
+                <select class="cnm-device-action" aria-label="<?php echo esc_attr(sprintf(__('Ações para %s', 'cisco-network-manager'), $r['name'])); ?>">
+                    <option value=""><?php esc_html_e('— Ações —', 'cisco-network-manager'); ?></option>
                 <?php if ($canManage) : ?>
-                    <button type="button" class="button cnm-test" data-id="<?php echo esc_attr($id); ?>"><?php esc_html_e('Testar conexão', 'cisco-network-manager'); ?></button>
+                    <option value="test" data-id="<?php echo esc_attr($id); ?>"><?php esc_html_e('Testar conexão', 'cisco-network-manager'); ?></option>
                 <?php endif; ?>
                 <?php if ($canTerm && $trusted && $r['status'] === 'active') : ?>
-                    <a class="button" href="<?php echo esc_url(View::url('cnm-terminal', ['device' => $id])); ?>"><?php esc_html_e('Terminal', 'cisco-network-manager'); ?></a>
+                    <option value="navigate" data-url="<?php echo esc_url(View::url('cnm-terminal', ['device' => $id])); ?>"><?php esc_html_e('Abrir terminal', 'cisco-network-manager'); ?></option>
                 <?php endif; ?>
                 <?php if ($canManage) : ?>
-                    <a class="button" href="<?php echo esc_url(View::url('cnm-devices', ['view' => 'edit', 'id' => $id])); ?>"><?php esc_html_e('Editar', 'cisco-network-manager'); ?></a>
-                    <form method="post" action="<?php echo esc_url(View::postUrl()); ?>" class="cnm-inline" data-confirm="<?php echo esc_attr__('Excluir este equipamento? As sessões abertas nele serão encerradas.', 'cisco-network-manager'); ?>">
+                    <option value="navigate" data-url="<?php echo esc_url(View::url('cnm-devices', ['view' => 'edit', 'id' => $id])); ?>"><?php esc_html_e('Editar', 'cisco-network-manager'); ?></option>
+                    <option value="delete"><?php esc_html_e('Excluir equipamento', 'cisco-network-manager'); ?></option>
+                <?php endif; ?>
+                    </select>
+                <?php if ($canManage) : ?>
+                    <form method="post" action="<?php echo esc_url(View::postUrl()); ?>" class="cnm-inline cnm-device-delete-form" data-confirm="<?php echo esc_attr__('Excluir este equipamento? As sessões abertas nele serão encerradas.', 'cisco-network-manager'); ?>" hidden>
                         <?php View::formFields('cnm_delete_device', 'cnm_delete_device_' . $id); ?>
                         <input type="hidden" name="id" value="<?php echo esc_attr($id); ?>">
-                        <button type="submit" class="button button-link-delete"><?php esc_html_e('Excluir', 'cisco-network-manager'); ?></button>
                     </form>
                 <?php endif; ?>
             </td>
         </tr>
     <?php endforeach; ?>
+    <?php if ($devices) : ?><tr class="cnm-device-no-results" hidden><td colspan="7"><?php esc_html_e('Nenhum equipamento corresponde à pesquisa.', 'cisco-network-manager'); ?></td></tr><?php endif; ?>
     </tbody>
 </table>
 <p class="description"><?php esc_html_e('A chave de host (fingerprint) precisa ser confiada uma vez, por confirmação explícita, antes que qualquer credencial seja enviada ao equipamento.', 'cisco-network-manager'); ?></p>

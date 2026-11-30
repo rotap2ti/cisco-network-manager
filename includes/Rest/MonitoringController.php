@@ -114,6 +114,7 @@ final class MonitoringController extends BaseController
             'stats' => $stats + ['sessions' => SessionRepository::liveCount()],
             'devices' => $devices,
             'alerts' => $alerts,
+            'log_status_counts' => $canLogs ? LogRepository::statusCounts() : [],
             'ops_per_day' => LogRepository::operationsPerDay(7),
             'connections' => $canLogs ? $fmt(LogRepository::recent(8, ['session.open', 'session.close'])) : [],
             'operations' => $canLogs ? $fmt(LogRepository::recent(8, ['terminal.command', 'query'])) : [],

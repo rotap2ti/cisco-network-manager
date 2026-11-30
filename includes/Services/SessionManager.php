@@ -68,8 +68,10 @@ final class SessionManager
 
         try {
             $cfg = DeviceService::connectionConfig($router);
+        } catch (CredentialsException $e) {
+            return new \WP_Error('cnm_creds', __('Não foi possível descriptografar as credenciais. Confira a chave de criptografia usada quando foram cadastradas; se ela foi perdida, será necessário informar as credenciais novamente.', 'cisco-network-manager'), ['status' => 500]);
         } catch (\Throwable $e) {
-            return new \WP_Error('cnm_creds', __('Não foi possível ler as credenciais do equipamento. Reinforme-as no cadastro.', 'cisco-network-manager'), ['status' => 500]);
+            return new \WP_Error('cnm_device_config', __('Falha ao preparar a conexão com o equipamento.', 'cisco-network-manager'), ['status' => 500]);
         }
 
         $token = bin2hex(random_bytes(32));

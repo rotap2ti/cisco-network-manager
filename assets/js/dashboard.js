@@ -97,6 +97,23 @@
                 data: { labels: days, datasets: [{ label: T.opsPerDay, data: days.map(function (k) { return d.ops_per_day[k]; }), backgroundColor: COLOR.cpu }] },
                 options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
             });
+            var logStatuses = d.log_status_counts || [];
+            var statusColors = ['#1a7f37', '#cf222e', '#bf8700', '#2271b1', '#8250df', '#8c8f94', '#0550ae', '#bc4c00'];
+            chart('cnm-chart-log-status', {
+                type: 'doughnut',
+                data: { labels: logStatuses.map(function (x) { return x.status; }), datasets: [{ data: logStatuses.map(function (x) { return Number(x.total); }), backgroundColor: logStatuses.map(function (_, i) { return statusColors[i % statusColors.length]; }) }] },
+                options: { plugins: { legend: { display: false } } }
+            });
+            var statusList = document.getElementById('cnm-log-status-list');
+            if (statusList) {
+                CNM.clear(statusList);
+                var logsUrl = (window.CNM_CONFIG.pages || {}).logs || '';
+                logStatuses.forEach(function (x) {
+                    var link = el('a', { href: logsUrl + '&status=' + encodeURIComponent(x.status), text: x.status });
+                    statusList.appendChild(el('li', null, [link, el('strong', { text: String(x.total) })]));
+                });
+                if (!statusList.firstChild) { statusList.appendChild(el('li', { 'class': 'description', text: T.noData })); }
+            }
             var devs = (d.devices || []).filter(function (x) { return x.cpu !== null || x.memory !== null; });
             chart('cnm-chart-resources', {
                 type: 'bar',

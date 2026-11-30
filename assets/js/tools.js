@@ -39,6 +39,34 @@
             return Array.isArray(parsed) ? parsed.length > 0 : Object.keys(parsed).length > 0;
         }
 
+        function outputPage(text) {
+            var page = el('article', { 'class': 'cnm-output-page' });
+            var details = null;
+            function flushDetails() {
+                if (details && details.childNodes.length) { page.appendChild(details); }
+                details = null;
+            }
+            String(text).split(/\r?\n/).forEach(function (line) {
+                var value = line.trim();
+                if (!value || /^[-=]{3,}$/.test(value)) { return; }
+                var pair = value.match(/^([^:]{2,60}):\s*(.*)$/);
+                if (pair) {
+                    if (!details) { details = el('dl', { 'class': 'cnm-output-fields' }); }
+                    details.appendChild(el('dt', { text: pair[1] }));
+                    details.appendChild(el('dd', { text: pair[2] || '—' }));
+                } else {
+                    flushDetails();
+                    if (value.length <= 80 && /^[A-Z][A-Z0-9 _./()-]+$/.test(value)) {
+                        page.appendChild(el('h4', { text: value }));
+                    } else {
+                        page.appendChild(el('p', { text: value }));
+                    }
+                }
+            });
+            flushDetails();
+            return page;
+        }
+
         function render(r) {
             CNM.clear(result);
             statusBox.textContent = r.label + ' — ' + CNM.fmtDate(r.collected_at) + (r.privileged ? ' (modo privilegiado)' : '');
@@ -54,13 +82,16 @@
                 }
                 if (table) { box.appendChild(table); }
 
-                if (item.output) {
-                    var pre = el('pre', { 'class': 'cnm-pre', tabindex: '0', text: item.output });
-                    if (table) {
-                        box.appendChild(el('details', { 'class': 'cnm-help' }, [el('summary', { text: T.rawOutput }), pre]));
-                    } else if (item.supported !== false) {
-                        box.appendChild(pre);
-                    }
+                if (item.output && item.supported !== false) {
+                    var pageView = outputPage(item.output);
+                    var rawView = el('pre', { 'class': 'cnm-pre', tabindex: '0', text: item.output, hidden: true });
+                    var pageButton = el('button', { type: 'button', 'class': 'button button-small', 'aria-pressed': 'true', text: T.pageView });
+                    var rawButton = el('button', { type: 'button', 'class': 'button button-small', 'aria-pressed': 'false', text: T.rawOutput });
+                    pageButton.addEventListener('click', function () { pageView.hidden = false; rawView.hidden = true; pageButton.setAttribute('aria-pressed', 'true'); rawButton.setAttribute('aria-pressed', 'false'); });
+                    rawButton.addEventListener('click', function () { pageView.hidden = true; rawView.hidden = false; pageButton.setAttribute('aria-pressed', 'false'); rawButton.setAttribute('aria-pressed', 'true'); });
+                    box.appendChild(el('div', { 'class': 'cnm-output-switch' }, [pageButton, rawButton]));
+                    box.appendChild(pageView);
+                    box.appendChild(rawView);
                 }
                 if (item.truncated) { box.appendChild(el('p', { 'class': 'description', text: T.truncated })); }
                 result.appendChild(box);

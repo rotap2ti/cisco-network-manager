@@ -197,19 +197,31 @@ final class DeviceService
             'auth_type' => $router['auth_type'], 'password' => '', 'private_key' => '', 'public_key' => '', 'passphrase' => '',
             'enable_secret' => '', 'expected_fingerprint' => $router['host_fingerprint'], 'compat' => $router['ssh_compat'],
         ];
-        if ($router['auth_type'] === 'key') {
-            $bundle = json_decode(Crypto::decrypt((string) $router['private_key_encrypted']), true);
-            if (!is_array($bundle) || empty($bundle['private'])) {
-                throw new \RuntimeException('Chave privada ilegível.');
+        try {
+            if ($router['auth_type'] === 'key') {
+                if (empty($router['private_key_encrypted'])) {
+                    throw new CredentialsException('Chave privada não cadastrada.');
+                }
+                $bundle = json_decode(Crypto::decrypt((string) $router['private_key_encrypted']), true);
+                if (!is_array($bundle) || empty($bundle['private'])) {
+                    throw new CredentialsException('Chave privada armazenada em formato inválido.');
+                }
+                $cfg['private_key'] = (string) $bundle['private'];
+                $cfg['public_key']  = (string) ($bundle['public'] ?? '');
+                $cfg['passphrase']  = (string) ($bundle['passphrase'] ?? '');
+            } else {
+                if (empty($router['password_encrypted'])) {
+                    throw new CredentialsException('Senha SSH não cadastrada.');
+                }
+                $cfg['password'] = Crypto::decrypt((string) $router['password_encrypted']);
             }
-            $cfg['private_key'] = (string) $bundle['private'];
-            $cfg['public_key']  = (string) ($bundle['public'] ?? '');
-            $cfg['passphrase']  = (string) ($bundle['passphrase'] ?? '');
-        } else {
-            $cfg['password'] = Crypto::decrypt((string) $router['password_encrypted']);
-        }
-        if (!empty($router['enable_password_encrypted'])) {
-            $cfg['enable_secret'] = Crypto::decrypt((string) $router['enable_password_encrypted']);
+            if (!empty($router['enable_password_encrypted'])) {
+                $cfg['enable_secret'] = Crypto::decrypt((string) $router['enable_password_encrypted']);
+            }
+        } catch (CredentialsException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new CredentialsException('Não foi possível descriptografar as credenciais. A chave mestra pode estar ausente, inválida ou diferente da usada no cadastro.', 0, $e);
         }
         return $cfg;
     }
@@ -297,8 +309,10 @@ final class DeviceService
             }
             Logger::log('device.test', ['router_id' => $id, 'status' => 'error', 'result_summary' => $e->getMessage()]);
             return ['status' => 'error', 'message' => $e->getMessage()];
+        } catch (CredentialsException $e) {
+            return ['status' => 'error', 'message' => __('Não foi possível descriptografar as credenciais. Confira a chave de criptografia usada quando foram cadastradas; se ela foi perdida, será necessário informar as credenciais novamente.', 'cisco-network-manager')];
         } catch (\Throwable $e) {
-            return ['status' => 'error', 'message' => __('Falha ao ler as credenciais: reinforme-as no cadastro.', 'cisco-network-manager')];
+            return ['status' => 'error', 'message' => __('Falha ao preparar o teste de conexão com o equipamento.', 'cisco-network-manager')];
         }
 
         RateLimiter::clearAuth($id);

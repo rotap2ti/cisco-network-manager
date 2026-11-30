@@ -10,6 +10,26 @@
     var el = CNM.el, T = CNM.i18n;
 
     CNM.ready(function () {
+        var deviceSearch = document.getElementById('cnm-device-search');
+        if (deviceSearch) {
+            var rows = Array.prototype.slice.call(document.querySelectorAll('.cnm-device-row'));
+            var count = document.getElementById('cnm-device-search-count');
+            var noResults = document.querySelector('.cnm-device-no-results');
+            var filterDevices = function () {
+                var query = deviceSearch.value.trim().toLocaleLowerCase();
+                var visible = 0;
+                rows.forEach(function (row) {
+                    var match = !query || (row.getAttribute('data-search') || '').toLocaleLowerCase().indexOf(query) !== -1;
+                    row.hidden = !match;
+                    if (match) { visible += 1; }
+                });
+                if (noResults) { noResults.hidden = visible > 0; }
+                if (count) { count.textContent = visible + ' equipamento(s)'; }
+            };
+            deviceSearch.addEventListener('input', filterDevices);
+            filterDevices();
+        }
+
         // Confirmação antes de enviar formulários destrutivos (data-confirm).
         document.addEventListener('submit', function (e) {
             var form = e.target;
@@ -109,10 +129,20 @@
             });
         }
 
-        Array.prototype.forEach.call(document.querySelectorAll('.cnm-test'), function (button) {
-            button.addEventListener('click', function () {
-                button.disabled = true;
-                test(button.getAttribute('data-id')).then(function () { button.disabled = false; });
+        Array.prototype.forEach.call(document.querySelectorAll('.cnm-device-action'), function (select) {
+            select.addEventListener('change', function () {
+                var option = select.options[select.selectedIndex];
+                var action = select.value;
+                if (action === 'navigate' && option && option.getAttribute('data-url')) {
+                    window.location.href = option.getAttribute('data-url');
+                } else if (action === 'test' && option) {
+                    select.disabled = true;
+                    test(option.getAttribute('data-id')).then(function () { select.disabled = false; select.selectedIndex = 0; });
+                } else if (action === 'delete') {
+                    var form = select.closest('tr').querySelector('.cnm-device-delete-form');
+                    if (form && form.requestSubmit) { form.requestSubmit(); }
+                    select.selectedIndex = 0;
+                }
             });
         });
     });

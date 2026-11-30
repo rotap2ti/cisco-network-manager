@@ -113,9 +113,12 @@ final class QueryService
             RouterRepository::markCheck($routerId, $e->reason() !== 'unreachable');
             Logger::log('query', ['user_id' => $userId, 'router_id' => $routerId, 'status' => 'error', 'result_summary' => $kind . ': ' . $e->getMessage()]);
             return new \WP_Error('cnm_ssh_' . $e->reason(), $e->getMessage(), ['status' => $e->reason() === 'auth_failed' ? 401 : 502, 'reason' => $e->reason(), 'fingerprint' => Connection::formatFingerprint($e->fingerprint())]);
+        } catch (CredentialsException $e) {
+            Lock::release('router_' . (int) $routerId);
+            return new \WP_Error('cnm_creds', __('Não foi possível descriptografar as credenciais. Confira a chave de criptografia usada quando foram cadastradas; se ela foi perdida, será necessário informar as credenciais novamente.', 'cisco-network-manager'), ['status' => 500]);
         } catch (\Throwable $e) {
             Lock::release('router_' . (int) $routerId);
-            return new \WP_Error('cnm_error', __('Falha ao ler as credenciais do equipamento. Reinforme-as no cadastro.', 'cisco-network-manager'), ['status' => 500]);
+            return new \WP_Error('cnm_query_error', __('Falha ao executar a consulta. Verifique os requisitos do servidor e a conexão com o equipamento.', 'cisco-network-manager'), ['status' => 500]);
         }
         Lock::release('router_' . (int) $routerId);
 

@@ -101,6 +101,14 @@ final class LogRepository
         return (array) $wpdb->get_results($wpdb->prepare($sql, $args), ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL
     }
 
+    /** @return array<int,array{status:string,total:int}> Contagem integral dos status registrados. */
+    public static function statusCounts()
+    {
+        global $wpdb;
+        $sql = 'SELECT status, COUNT(*) AS total FROM ' . self::t() . ' GROUP BY status ORDER BY total DESC, status ASC'; // phpcs:ignore WordPress.DB.PreparedSQL
+        return (array) $wpdb->get_results($sql, ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL
+    }
+
     /** @return array<string,int> data (Y-m-d) => quantidade de comandos/consultas */
     public static function operationsPerDay($days = 7)
     {
