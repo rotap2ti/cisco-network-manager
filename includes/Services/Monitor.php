@@ -78,6 +78,7 @@ final class Monitor
             $conn = new Connection($cfg + ['runtime_dir' => self::runtimeDir()]);
             $conn->connect();
             $cli = new CliSession($conn, $cfg['enable_secret']);
+            $cli->setAuditContext(['user_id' => 0, 'router_id' => $id, 'protocol' => 'ssh', 'category' => 'monitoring']);
             $cli->start();
 
             $cpuData = P::cpu(self::tryRun($cli, 'show processes cpu | include CPU utilization'));

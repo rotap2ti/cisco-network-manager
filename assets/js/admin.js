@@ -51,6 +51,33 @@
                 r.addEventListener('change', sync);
             });
             sync();
+
+            var typeSelect = deviceForm.querySelector('#cnm-type');
+            var modelSelect = deviceForm.querySelector('#cnm-model');
+            if (typeSelect && modelSelect) {
+                var modelOptions = Array.prototype.slice.call(modelSelect.options);
+                var filterModels = function (typeChanged) {
+                    var type = typeSelect.value;
+                    var selected = modelSelect.options[modelSelect.selectedIndex];
+                    var currentValue = selected ? selected.value : '';
+                    if (typeChanged && selected && selected.getAttribute('data-device-type') !== 'all' && selected.getAttribute('data-device-type') !== type) {
+                        currentValue = '';
+                    }
+                    modelOptions.forEach(function (option) {
+                        var optionType = option.getAttribute('data-device-type') || 'all';
+                        option.hidden = optionType !== 'all' && optionType !== type;
+                        option.disabled = option.hidden;
+                        option.selected = false;
+                    });
+                    var match = modelOptions.find(function (option) {
+                        var optionType = option.getAttribute('data-device-type') || 'all';
+                        return option.value === currentValue && (optionType === 'all' || optionType === type);
+                    });
+                    (match || modelOptions[0]).selected = true;
+                };
+                typeSelect.addEventListener('change', function () { filterModels(true); });
+                filterModels(false);
+            }
         }
 
         // Teste de conexão (lista de equipamentos).

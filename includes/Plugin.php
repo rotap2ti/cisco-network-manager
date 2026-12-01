@@ -36,6 +36,7 @@ final class Plugin
     public static function init()
     {
         Schema::maybeUpgrade();
+        Database\CommandAuditRepository::migrateLegacyCommands();
         if (get_option('cnm_version') !== CNM_VERSION) {
             Capabilities::install();
             update_option('cnm_version', CNM_VERSION, false);
@@ -63,6 +64,7 @@ final class Plugin
             new Rest\QueryController(),
             new Rest\MonitoringController(),
             new Rest\FavoritesController(),
+            new Rest\AuditController(),
         ];
         foreach ($controllers as $controller) {
             $controller->register();

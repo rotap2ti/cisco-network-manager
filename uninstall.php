@@ -7,7 +7,7 @@
  * Por padrão NADA mais é apagado: equipamentos, credenciais cifradas, logs e a chave de criptografia
  * continuam no lugar (sem a chave, as credenciais cifradas seriam ilegíveis numa reinstalação).
  * Somente se "Remover todos os dados ao desinstalar" estiver marcado em Configurações > Geral são
- * apagados: as 5 tabelas (cisco_*), as opções, as capabilities, os arquivos de execução dos workers
+ * apagados: as 6 tabelas (cisco_*), as opções, as capabilities, os arquivos de execução dos workers
  * e a chave de criptografia GERADA pelo plugin (uma chave definida em wp-config.php nunca é tocada).
  */
 
@@ -47,7 +47,7 @@ defined('WP_UNINSTALL_PLUGIN') || exit;
         \CiscoNM\Database\Schema::drop();
 
         // Opções, travas e transients do plugin.
-        foreach (['cnm_settings', 'cnm_version', 'cnm_activated_at', 'cnm_db_version'] as $option) {
+        foreach (['cnm_settings', 'cnm_version', 'cnm_activated_at', 'cnm_db_version', 'cnm_command_audit_migrated'] as $option) {
             delete_option($option);
         }
         foreach (['cnm_lock_', '_transient_cnm_', '_transient_timeout_cnm_'] as $prefix) {

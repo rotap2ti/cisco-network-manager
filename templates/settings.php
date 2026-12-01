@@ -29,16 +29,17 @@ $num = static function ($key, $label, $min, $max, $help = '') use ($s) {
     <?php
 };
 $form = static function ($inner) use ($tab) {
-    echo '<form method="post" action="' . esc_url(View::postUrl()) . '" class="cnm-form" autocomplete="off">';
+    echo '<form method="post" action="' . esc_url(View::postUrl()) . '" class="cnm-form cnm-settings-form" autocomplete="off">';
     View::formFields('cnm_save_settings');
     echo '<input type="hidden" name="tab" value="' . esc_attr($tab) . '">';
     $inner();
     echo '<p class="submit"><button type="submit" class="button button-primary">' . esc_html__('Salvar configurações', 'cisco-network-manager') . '</button></p></form>';
 };
 ?>
-<nav class="nav-tab-wrapper cnm-subnav">
+<div class="cnm-settings">
+<nav class="nav nav-tabs cnm-subnav" aria-label="<?php esc_attr_e('Abas de configuração', 'cisco-network-manager'); ?>">
     <?php foreach ($tabs as $key => $label) : ?>
-        <a class="nav-tab<?php echo $key === $tab ? ' nav-tab-active' : ''; ?>" href="<?php echo esc_url(View::url('cnm-settings', ['tab' => $key])); ?>"><?php echo esc_html($label); ?></a>
+        <a class="nav-link<?php echo $key === $tab ? ' active' : ''; ?>" <?php echo $key === $tab ? 'aria-current="page"' : ''; ?> href="<?php echo esc_url(View::url('cnm-settings', ['tab' => $key])); ?>"><?php echo esc_html($label); ?></a>
     <?php endforeach; ?>
 </nav>
 
@@ -150,7 +151,7 @@ $form = static function ($inner) use ($tab) {
         <?php View::formFields('cnm_recheck'); ?>
         <button type="submit" class="button"><?php esc_html_e('Verificar novamente', 'cisco-network-manager'); ?></button>
     </form>
-    <table class="widefat striped cnm-table" style="margin-top:12px">
+    <table class="table table-striped table-hover cnm-table" style="margin-top:12px">
         <thead><tr><th><?php esc_html_e('Requisito', 'cisco-network-manager'); ?></th><th>Status</th><th><?php esc_html_e('Detalhe', 'cisco-network-manager'); ?></th></tr></thead>
         <tbody>
         <?php foreach (Requirements::checks() as $c) : ?>
@@ -196,3 +197,4 @@ $form = static function ($inner) use ($tab) {
     <p class="description"><?php esc_html_e('Se o WP-Cron do site estiver desativado (DISABLE_WP_CRON), agende no cron do sistema, por exemplo:', 'cisco-network-manager'); ?></p>
     <pre class="cnm-pre">*/5 * * * * cd <?php echo esc_html(untrailingslashit(ABSPATH)); ?> &amp;&amp; wp cron event run --due-now &gt;/dev/null 2&gt;&amp;1</pre>
 <?php endif; ?>
+</div>

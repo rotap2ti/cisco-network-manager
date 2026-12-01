@@ -27,6 +27,66 @@ final class Actions
         foreach (['save_device', 'delete_device', 'kill_session', 'save_favorite', 'delete_favorite', 'save_settings', 'recheck'] as $name) {
             add_action('admin_post_cnm_' . $name, [__CLASS__, lcfirst(str_replace('_', '', ucwords($name, '_')))]);
         }
+        add_action('admin_post_cnm_audit_export', [__CLASS__, 'auditExport']);
+    }
+
+    /** Exporta apenas o conjunto de eventos permitido ao auditor; CSV e PDF textual autocontido. */
+    public static function auditExport()
+    {
+        if (!is_user_logged_in() || !current_user_can(C::VIEW_LOGS) || !IpGuard::clientAllowed()) {
+            Logger::log('logs.audit_export_denied', ['status' => 'denied', 'result_summary' => 'exportação da auditoria recusada']);
+            wp_die(esc_html__('Você não tem permissão para exportar auditoria.', 'cisco-network-manager'), 403);
+        }
+        check_admin_referer('cnm_audit_export');
+        Logger::log('logs.audit_export_attempt', ['status' => 'pending', 'result_summary' => 'exportação da trilha de comandos']);
+        $filters = [];
+        foreach (['router_id', 'user_id', 'session_id'] as $key) if (isset($_GET[$key])) $filters[$key] = absint($_GET[$key]); // phpcs:ignore WordPress.Security.NonceVerification
+        foreach (['event_type', 'category', 'status', 'severity', 'q', 'from', 'to'] as $key) if (isset($_GET[$key])) $filters[$key] = sanitize_text_field(wp_unslash($_GET[$key])); // phpcs:ignore WordPress.Security.NonceVerification
+        $rows = \CiscoNM\Database\CommandAuditRepository::query($filters, 1, 5000)['rows'];
+        Logger::log('logs.audit_export', ['status' => 'ok', 'result_summary' => 'formato=' . sanitize_key($_GET['format'] ?? 'csv') . '; registros=' . count($rows)]);
+        $format = isset($_GET['format']) ? sanitize_key($_GET['format']) : 'csv'; // phpcs:ignore WordPress.Security.NonceVerification
+        if ($format === 'pdf') {
+            $lines = ['Cisco Network Manager - Auditoria', 'Registros: ' . count($rows), ''];
+            foreach ($rows as $row) {
+                $lines[] = sprintf('#%d %s | %s | user:%d (%s)', $row['id'], $row['created_at'], $row['event_type'], $row['user_id'], $row['user_name']);
+                $lines[] = sprintf('Equipamento #%d: %s / %s / %s | origem: %s | protocolo: %s | sessão: %s', $row['router_id'], $row['router_hostname'], $row['router_ip'], $row['router_vendor'], $row['client_ip'], $row['protocol'], $row['session_id']);
+                $lines[] = sprintf('Resultado: %s | criticidade: %s | código: %s | %s', $row['status'], $row['severity'], $row['return_code'], $row['error_message'] ?: $row['result_summary']);
+                if (!empty($row['command'])) $lines[] = 'Comando: ' . $row['command'];
+                $lines[] = 'Integridade: ' . $row['chain_hash']; $lines[] = '';
+            }
+            $pdf = self::makeAuditPdf($lines);
+            header('Content-Type: application/pdf'); header('Content-Disposition: attachment; filename="cnm-auditoria.pdf"'); header('Content-Length: ' . strlen($pdf)); echo $pdf; exit;
+        }
+        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="cnm-auditoria.csv"');
+        $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['ID', 'Data UTC', 'Usuário', 'Equipamento', 'Hostname', 'IP equipamento', 'Fabricante', 'IP origem', 'Protocolo', 'Tipo', 'Categoria', 'Comando', 'Status', 'Criticidade', 'Código', 'Mensagem', 'Sessão', 'Hash']);
+        foreach ($rows as $r) fputcsv($out, [$r['id'], $r['created_at'], $r['user_name'], $r['router_id'], $r['router_hostname'], $r['router_ip'], $r['router_vendor'], $r['client_ip'], $r['protocol'], $r['event_type'], $r['category'], $r['command'], $r['status'], $r['severity'], $r['return_code'], $r['error_message'], $r['session_id'], $r['chain_hash']]);
+        fclose($out); exit;
+    }
+
+    private static function makeAuditPdf(array $lines)
+    {
+        $pages = array_chunk($lines, 65);
+        if (!$pages) $pages = [[]];
+        $objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'];
+        $kids = [];
+        foreach ($pages as $i => $pageLines) {
+            $pageObject = 4 + $i * 2; $contentObject = $pageObject + 1; $kids[] = $pageObject . ' 0 R';
+            $text = "BT /F1 8 Tf 36 800 Td 11 TL\n";
+            foreach ($pageLines as $line) {
+                $line = function_exists('iconv') ? iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string) $line) : (string) $line;
+                $text .= '(' . str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', '', ' '], substr((string) $line, 0, 150)) . ") Tj T*\n";
+            }
+            $text .= 'ET';
+            $objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' . $contentObject . ' 0 R >>';
+            $objects[] = '<< /Length ' . strlen($text) . ">>\nstream\n" . $text . "\nendstream";
+        }
+        $objects[1] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . count($kids) . ' >>';
+        $pdf = "%PDF-1.4\n"; $offsets = [0];
+        foreach ($objects as $i => $object) { $offsets[] = strlen($pdf); $pdf .= ($i + 1) . " 0 obj\n" . $object . "\nendobj\n"; }
+        $size = count($objects) + 1; $xref = strlen($pdf); $pdf .= "xref\n0 {$size}\n0000000000 65535 f \n";
+        for ($i = 1; $i < $size; $i++) $pdf .= sprintf('%010d 00000 n ', $offsets[$i]) . "\n";
+        return $pdf . 'trailer << /Size ' . $size . ' /Root 1 0 R >>' . "\nstartxref\n" . $xref . "\n%%EOF";
     }
 
     // ------------------------------------------------------------ equipamentos
@@ -130,6 +190,7 @@ final class Actions
             } else {
                 FavoriteRepository::insert($shared ? 0 : get_current_user_id(), $name, $command, $desc, $type);
             }
+            Logger::log($id ? 'favorite.update' : 'favorite.create', ['status' => 'ok', 'result_summary' => $name]);
             View::flash('success', $id ? __('Favorito atualizado.', 'cisco-network-manager') : __('Favorito salvo.', 'cisco-network-manager'));
         }
         self::redirect('cnm-favorites');
@@ -148,6 +209,7 @@ final class Actions
             $shared = (int) $fav['user_id'] === 0;
             if ($own || ($shared && current_user_can(C::MANAGE_SETTINGS))) {
                 FavoriteRepository::delete($id);
+                Logger::log('favorite.delete', ['status' => 'ok', 'result_summary' => 'favorito #' . $id]);
                 View::flash('success', __('Favorito removido.', 'cisco-network-manager'));
             } else {
                 wp_die(esc_html__('Você não pode remover este favorito.', 'cisco-network-manager'), 403);
@@ -250,7 +312,9 @@ final class Actions
     /** Login + capability + IP + método POST + nonce (check_admin_referer encerra com 403 se falhar). */
     private static function guard($cap, $nonceAction)
     {
+        Logger::log('admin.attempt', ['status' => 'pending', 'result_summary' => (string) $nonceAction]);
         if (!is_user_logged_in() || !current_user_can($cap)) {
+            Logger::log('admin.denied', ['status' => 'denied', 'result_summary' => (string) $nonceAction]);
             wp_die(esc_html__('Você não tem permissão para esta operação.', 'cisco-network-manager'), 403);
         }
         if (!IpGuard::clientAllowed()) {

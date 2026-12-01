@@ -80,6 +80,7 @@ final class SessionManager
         if (!$sid) {
             return new \WP_Error('cnm_db', __('Falha ao registrar a sessão.', 'cisco-network-manager'), ['status' => 500]);
         }
+        Logger::log('session.open.attempt', ['user_id' => $userId, 'router_id' => $routerId, 'session_id' => $sid, 'protocol' => 'SSH', 'status' => 'pending', 'result_summary' => 'abertura de sessão iniciada']);
 
         try {
             $paths = Runtime::paths($sid, $hash);
@@ -418,18 +419,25 @@ final class SessionManager
             if (!is_array($e) || !isset($e['ev'])) {
                 continue;
             }
-            $base = ['user_id' => (int) $s['user_id'], 'router_id' => (int) $s['router_id'], 'session_id' => (int) $s['id'], 'client_ip' => $s['client_ip'], 'created_at' => gmdate('Y-m-d H:i:s', (int) ($e['t'] ?? time()))];
-            if ($e['ev'] === 'command') {
+            $base = ['user_id' => (int) $s['user_id'], 'router_id' => (int) $s['router_id'], 'session_id' => (int) $s['id'], 'client_ip' => $s['client_ip'], 'protocol' => 'SSH', 'created_at' => gmdate('Y-m-d H:i:s', (int) ($e['t'] ?? time()))];
+            if ($e['ev'] === 'command_attempt') {
+                $saved = CommandAuditor::record($base + ['command' => (string) ($e['cmd'] ?? ''), 'event_type' => 'attempt', 'category' => (string) ($e['cat'] ?? ''), 'status' => 'pending']);
+            } elseif ($e['ev'] === 'command') {
                 $ok     = !empty($e['ok']);
-                $status = !$ok ? 'denied' : (($e['status'] ?? 'ok') === 'interrupted' ? 'interrupted' : 'ok');
-                Logger::log('terminal.command', $base + [
-                    'command' => (string) ($e['cmd'] ?? ''), 'status' => $status,
+                $status = !$ok ? 'blocked' : (in_array(($e['status'] ?? ''), ['interrupted', 'failed', 'error'], true) ? $e['status'] : 'ok');
+                $saved = CommandAuditor::record($base + [
+                    'command' => (string) ($e['cmd'] ?? ''), 'event_type' => $ok ? 'result' : 'attempt', 'category' => (string) ($e['cat'] ?? ''), 'status' => $status,
                     'execution_time' => isset($e['ms']) ? (int) $e['ms'] : null,
-                    'result_summary' => !$ok ? (string) ($e['reason'] ?? '') : 'categoria: ' . ($e['cat'] ?? ''),
+                    'error_message' => (!$ok || ($e['status'] ?? '') === 'error') ? (string) ($e['reason'] ?? '') : '',
+                    'result_summary' => !$ok ? 'comando bloqueado pela política' : 'resultado registrado',
                 ]);
             } elseif ($e['ev'] === 'dialog_input') {
-                Logger::log('terminal.input', $base + ['status' => 'ok', 'result_summary' => 'entrada interativa (conteúdo não registrado)']);
+                Logger::log('session.interactive_input', $base + ['status' => 'ok', 'result_summary' => 'entrada interativa (conteúdo não registrado)']);
+                $saved = true;
+            } else {
+                $saved = true;
             }
+            if (!$saved) @file_put_contents($file, $line . "\n", FILE_APPEND | LOCK_EX);
         }
         @unlink($tmp);
     }

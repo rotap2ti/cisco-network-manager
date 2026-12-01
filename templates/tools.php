@@ -9,9 +9,8 @@ $devices   = RouterRepository::all('active');
 ?>
 <div id="cnm-tools" class="cnm-tools">
     <div class="cnm-toolbar">
-        <label for="cnm-tools-device"><?php esc_html_e('Equipamento', 'cisco-network-manager'); ?></label>
-        <select id="cnm-tools-device">
-            <option value=""><?php esc_html_e('— selecione —', 'cisco-network-manager'); ?></option>
+        <select id="cnm-tools-device" class="form-select" aria-label="<?php esc_attr_e('Equipamento', 'cisco-network-manager'); ?>">
+            <option value="" data-device-type=""><?php esc_html_e('Equipamento', 'cisco-network-manager'); ?></option>
             <?php foreach ($devices as $r) :
                 $trusted = $r['host_fingerprint'] !== '';
                 ?>

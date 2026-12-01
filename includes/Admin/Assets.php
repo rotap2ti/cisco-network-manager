@@ -19,8 +19,14 @@ final class Assets
         $slug = Menu::currentSlug();
         $v    = CNM_VERSION;
         $js   = CNM_URL . 'assets/js/';
+        $vendorRoot = dirname(CNM_DIR) . '/vendor/';
+        $vendorUrl = plugins_url('../vendor/', CNM_FILE);
 
         wp_enqueue_style('cnm-admin', CNM_URL . 'assets/css/admin.css', [], $v);
+        if (in_array($slug, ['cnm-devices', 'cnm-tools', 'cnm-settings', 'cnm-audit'], true)
+            && is_file($vendorRoot . 'twbs/bootstrap/dist/css/bootstrap.min.css')) {
+            wp_enqueue_style('cnm-bootstrap', $vendorUrl . 'twbs/bootstrap/dist/css/bootstrap.min.css', [], '5.3.9');
+        }
         wp_enqueue_script('cnm-api', $js . 'api.js', [], $v, true);
         wp_localize_script('cnm-api', 'CNM_CONFIG', self::config());
 
@@ -42,6 +48,22 @@ final class Assets
                 break;
             case 'cnm-tools':
                 wp_enqueue_script('cnm-tools', $js . 'tools.js', ['cnm-api'], $v, true);
+                break;
+            case 'cnm-audit':
+                if (is_file($vendorRoot . 'twbs/bootstrap/dist/js/bootstrap.bundle.min.js')
+                    && is_file($vendorRoot . 'wenzhixin/bootstrap-table/dist/bootstrap-table.min.js')) {
+                    wp_enqueue_style('cnm-bootstrap-table', $vendorUrl . 'wenzhixin/bootstrap-table/dist/bootstrap-table.min.css', ['cnm-bootstrap'], '1.28.0');
+                    wp_enqueue_script('cnm-bootstrap-js', $vendorUrl . 'twbs/bootstrap/dist/js/bootstrap.bundle.min.js', ['jquery'], '5.3.9', true);
+                    wp_enqueue_script('cnm-bootstrap-table', $vendorUrl . 'wenzhixin/bootstrap-table/dist/bootstrap-table.min.js', ['jquery', 'cnm-bootstrap-js'], '1.28.0', true);
+                    wp_enqueue_script('cnm-bootstrap-table-ptbr', $vendorUrl . 'wenzhixin/bootstrap-table/dist/locale/bootstrap-table-pt-BR.min.js', ['cnm-bootstrap-table'], '1.28.0', true);
+                    $exportExtension = $vendorRoot . 'wenzhixin/bootstrap-table/dist/extensions/export/bootstrap-table-export.min.js';
+                    $auditDeps = ['cnm-api', 'cnm-bootstrap-table-ptbr'];
+                    if (is_file($exportExtension)) {
+                        wp_enqueue_script('cnm-bootstrap-table-export', $vendorUrl . 'wenzhixin/bootstrap-table/dist/extensions/export/bootstrap-table-export.min.js', ['cnm-bootstrap-table-ptbr'], '1.28.0', true);
+                        $auditDeps[] = 'cnm-bootstrap-table-export';
+                    }
+                    wp_enqueue_script('cnm-audit', $js . 'audit.js', $auditDeps, $v, true);
+                }
                 break;
             case 'cnm-devices':
             case 'cnm-sessions':

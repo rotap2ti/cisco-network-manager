@@ -26,7 +26,10 @@ final class Logger
             $ctx['command'] = Redactor::command($ctx['command']);
         }
         if (isset($ctx['result_summary'])) {
-            $ctx['result_summary'] = Redactor::truncate(wp_strip_all_tags((string) $ctx['result_summary']), 255);
+            $ctx['result_summary'] = Redactor::truncate(wp_strip_all_tags(Redactor::command((string) $ctx['result_summary'])), 255);
+        }
+        if (isset($ctx['error_message'])) {
+            $ctx['error_message'] = Redactor::truncate(wp_strip_all_tags(Redactor::command((string) $ctx['error_message'])), 255);
         }
         $ctx['operation'] = $operation;
         return LogRepository::insert($ctx);

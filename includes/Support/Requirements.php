@@ -88,6 +88,16 @@ final class Requirements
         $add('openssl', __('Extensão openssl (derivar chave pública de chaves RSA/ECDSA)', 'cisco-network-manager'), extension_loaded('openssl'), 'warning');
         $add('mbstring', __('Extensão mbstring', 'cisco-network-manager'), extension_loaded('mbstring'), 'warning');
 
+        $bootstrap = self::composerPackageVersion('twbs/bootstrap');
+        $bootstrapOk = $bootstrap !== '' && version_compare($bootstrap, '5.2.3', '>=') && version_compare($bootstrap, '6.0.0', '<');
+        $add('composer_bootstrap', __('Composer: Bootstrap 5', 'cisco-network-manager'), $bootstrapOk, 'warning',
+            $bootstrapOk ? 'twbs/bootstrap ' . $bootstrap : ($bootstrap !== '' ? 'Versão detectada: ' . $bootstrap . '. Requer ^5.2.3.' : 'Pacote ausente. Execute composer require twbs/bootstrap:^5.2.3 no diretório pai do plugin.'));
+
+        $bootstrapTable = self::composerPackageVersion('wenzhixin/bootstrap-table');
+        $bootstrapTableOk = $bootstrapTable !== '' && version_compare($bootstrapTable, '1.28.0', '>=') && version_compare($bootstrapTable, '2.0.0', '<');
+        $add('composer_bootstrap_table', __('Composer: Bootstrap Table', 'cisco-network-manager'), $bootstrapTableOk, 'warning',
+            $bootstrapTableOk ? 'wenzhixin/bootstrap-table ' . $bootstrapTable : ($bootstrapTable !== '' ? 'Versão detectada: ' . $bootstrapTable . '. Requer ^1.28.' : 'Pacote ausente. Execute composer require wenzhixin/bootstrap-table:^1.28 no diretório pai do plugin.'));
+
         $src = Crypto::available() ? Crypto::keySource() : 'missing';
         $add('crypto_key', __('Chave de criptografia fora do banco de dados', 'cisco-network-manager'), $src !== 'missing' && $src !== 'invalid', 'error',
             $src === 'constant' ? __('Definida por CNM_ENCRYPTION_KEY (wp-config.php).', 'cisco-network-manager')
@@ -103,6 +113,22 @@ final class Requirements
             __('Se desativado, agende "wp cron event run --due-now" no cron do sistema.', 'cisco-network-manager'));
 
         return $out;
+    }
+
+    /** Resolve versões sem carregar o autoloader do projeto pai. */
+    private static function composerPackageVersion($name)
+    {
+        $file = dirname(CNM_DIR) . '/vendor/composer/installed.json';
+        if (!is_readable($file)) return '';
+        $data = json_decode((string) file_get_contents($file), true);
+        $packages = isset($data['packages']) && is_array($data['packages']) ? $data['packages'] : $data;
+        if (!is_array($packages)) return '';
+        foreach ($packages as $package) {
+            if (is_array($package) && isset($package['name'], $package['version']) && $package['name'] === $name) {
+                return ltrim((string) $package['version'], 'v');
+            }
+        }
+        return '';
     }
 
     /** Falhas que impedem o uso do terminal/consultas. */

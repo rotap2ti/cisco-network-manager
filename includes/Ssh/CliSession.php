@@ -27,6 +27,8 @@ final class CliSession
     private $prompt = '';
     private $truncated = false;
     private $loginBuf = '';
+    private $auditContext = null;
+    private $auditCallback = null;
 
     public function __construct(Connection $conn, $enableSecret = '')
     {
@@ -45,12 +47,17 @@ final class CliSession
         $this->loginBuf = $this->waitFor(['prompt'], 20, '');
 
         if (substr($this->prompt, -1) === '>' && $this->enableSecret !== '') {
+            $enableStarted = microtime(true);
+            if (!$this->auditCommand('enable', 'attempt', ['status' => 'pending', 'category' => 'system'])) {
+                throw new SshException('Não foi possível persistir a tentativa de comando na auditoria.', 'audit_unavailable');
+            }
             $this->write("enable\r");
             $this->loginBuf .= $this->waitFor(['secret', 'prompt'], 10, '');
             if (PromptDetector::kind($this->emu->lastLine()) === 'secret') {
                 $this->write($this->enableSecret . "\r");
                 $this->loginBuf .= $this->waitFor(['prompt'], 10, '');
             }
+            $this->auditCommand('enable', 'result', ['status' => $this->isPrivileged() ? 'ok' : 'failed', 'category' => 'system', 'result_summary' => $this->isPrivileged() ? 'modo privilegiado' : 'sem elevação de privilégio', 'execution_time' => (int) round((microtime(true) - $enableStarted) * 1000)]);
         }
         if ($disablePaging) {
             $this->run('terminal length 0', 10);
@@ -80,6 +87,17 @@ final class CliSession
         return substr($this->prompt, -1) === '#';
     }
 
+    /** Attach the actor and target used by the centralized command audit hook. */
+    public function setAuditContext(array $context)
+    {
+        $this->auditContext = $context;
+    }
+
+    public function setAuditCallback($callback)
+    {
+        $this->auditCallback = is_callable($callback) ? $callback : null;
+    }
+
     public function wasTruncated()
     {
         return $this->truncated;
@@ -88,10 +106,17 @@ final class CliSession
     /** Executa um comando e devolve a saída (sem eco do comando e sem o prompt final). */
     public function run($command, $timeout = 25)
     {
+        $started = microtime(true);
+        if (!$this->auditCommand($command, 'attempt', ['status' => 'pending'])) throw new SshException('Não foi possível persistir a tentativa de comando na auditoria.', 'audit_unavailable');
         $this->truncated = false;
         $this->emu->reset();
-        $this->write($command . "\r");
-        $raw = $this->waitFor(['prompt'], $timeout, $command, true);
+        try {
+            $this->write($command . "\r");
+            $raw = $this->waitFor(['prompt'], $timeout, $command, true);
+        } catch (\Throwable $e) {
+            $this->auditCommand($command, 'result', ['status' => 'error', 'error_message' => $e->getMessage(), 'execution_time' => (int) round((microtime(true) - $started) * 1000)]);
+            throw $e;
+        }
 
         $text  = PromptDetector::clean($raw);
         $lines = explode("\n", $text);
@@ -102,7 +127,20 @@ final class CliSession
         if ($lines && PromptDetector::kind(end($lines)) === 'prompt') {
             array_pop($lines);
         }
-        return rtrim(implode("\n", $lines));
+        $output = rtrim(implode("\n", $lines));
+        $unsupported = \CiscoNM\Services\QueryService::isUnsupported($output);
+        $this->auditCommand($command, 'result', ['status' => $unsupported ? 'failed' : 'ok',
+            'result_summary' => $unsupported ? 'comando não suportado ou sem autorização no equipamento' : 'comando concluído',
+            'execution_time' => (int) round((microtime(true) - $started) * 1000)]);
+        return $output;
+    }
+
+    private function auditCommand($command, $eventType, array $data)
+    {
+        $event = (array) $this->auditContext + $data + ['command' => $command, 'event_type' => $eventType];
+        if ($this->auditCallback) return (bool) call_user_func($this->auditCallback, $event);
+        if (is_array($this->auditContext)) return (bool) \CiscoNM\Services\CommandAuditor::record($event);
+        return true;
     }
 
     public function close()

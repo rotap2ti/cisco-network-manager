@@ -8,7 +8,7 @@
     if (!CNM || !window.Chart) { return; }
     var el = CNM.el, T = CNM.i18n;
 
-    var COLOR = { ok: '#1a7f37', err: '#cf222e', unk: '#8c8f94', cpu: '#2271b1', mem: '#bf8700' };
+    var COLOR = { ok: '#1a7f37', err: '#cf222e', unk: '#8c8f94', cpu: '#2271b1' };
 
     CNM.ready(function () {
         var root = document.getElementById('cnm-dashboard');
@@ -114,19 +114,6 @@
                 });
                 if (!statusList.firstChild) { statusList.appendChild(el('li', { 'class': 'description', text: T.noData })); }
             }
-            var devs = (d.devices || []).filter(function (x) { return x.cpu !== null || x.memory !== null; });
-            chart('cnm-chart-resources', {
-                type: 'bar',
-                data: {
-                    labels: devs.map(function (x) { return x.name; }),
-                    datasets: [
-                        { label: T.cpu, data: devs.map(function (x) { return x.cpu; }), backgroundColor: COLOR.cpu },
-                        { label: T.memory, data: devs.map(function (x) { return x.memory; }), backgroundColor: COLOR.mem }
-                    ]
-                },
-                options: { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { position: 'bottom' } } }
-            });
-
             // tabela de equipamentos
             var tbody = root.querySelector('#cnm-devices-table tbody');
             CNM.clear(tbody);
@@ -146,7 +133,12 @@
 
             feed('cnm-last-connections', d.connections, logItem);
             feed('cnm-last-operations', d.operations, logItem);
-            feed('cnm-auth-failures', d.auth_failures, logItem);
+            feed('cnm-top-commands', d.top_commands, function (item) {
+                return el('li', null, [
+                    el('code', { text: item.command }),
+                    el('strong', { text: ' — ' + item.executions + 'x' })
+                ]);
+            });
         }
 
         function load() {

@@ -25,19 +25,17 @@ if (in_array($view, ['add', 'edit'], true)) {
 
 $devices = RouterRepository::all();
 ?>
-<p>
+<div class="cnm-devices-toolbar">
+    <div class="cnm-device-search-wrap">
+        <input type="search" id="cnm-device-search" class="form-control" autocomplete="off" aria-label="<?php esc_attr_e('Buscar equipamentos', 'cisco-network-manager'); ?>" placeholder="<?php esc_attr_e('Nome, IP, sistema ou chave de host', 'cisco-network-manager'); ?>">
+        <span id="cnm-device-search-count" class="description" aria-live="polite"></span>
+    </div>
     <?php if ($canManage) : ?>
-        <a class="button button-primary" href="<?php echo esc_url(View::url('cnm-devices', ['view' => 'add'])); ?>"><?php esc_html_e('Adicionar equipamento', 'cisco-network-manager'); ?></a>
+        <a class="button button-primary" href="<?php echo esc_url(View::url('cnm-devices', ['view' => 'add'])); ?>"><?php esc_html_e('Adicionar equipamentos', 'cisco-network-manager'); ?></a>
     <?php endif; ?>
-</p>
+</div>
 
 <div id="cnm-test-panel" class="cnm-panel" hidden role="status" aria-live="polite"></div>
-
-<p class="cnm-device-search-wrap">
-    <label for="cnm-device-search"><strong><?php esc_html_e('Pesquisar equipamentos', 'cisco-network-manager'); ?></strong></label>
-    <input type="search" id="cnm-device-search" class="regular-text" autocomplete="off" placeholder="<?php esc_attr_e('Nome, IP, sistema ou chave de host', 'cisco-network-manager'); ?>">
-    <span id="cnm-device-search-count" class="description" aria-live="polite"></span>
-</p>
 
 <table class="widefat striped cnm-table">
     <thead><tr>

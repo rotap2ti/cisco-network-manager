@@ -19,7 +19,191 @@ final class DeviceService
 {
     const OS_LIST   = ['IOS', 'IOS-XE', 'CME'];
     const TYPE_LIST = ['router', 'switch', 'cme', 'other'];
-    const TYPE_LABELS = ['router' => 'Router', 'switch' => 'Switch', 'cme' => 'CME (telefonia)', 'other' => 'Outro'];
+    const TYPE_LABELS = ['router' => 'Roteador', 'switch' => 'Switch', 'cme' => 'CME', 'other' => 'Outros'];
+
+    /** Catálogo de modelos recebido para o seletor; o ano é apenas informativo. */
+    public static function modelCatalog()
+    {
+        return [
+            'router' => self::parseModelLines(<<<'CATALOG'
+Cisco AGS / AGS+|1986–1988
+Cisco IGS|1988–1989
+Cisco 400 Series|1990
+Cisco 700 Series|1992
+Cisco 1000 Series|1993
+Cisco 1600 Series|1996
+Cisco 1700 Series|1999
+Cisco 2500 Series|1993
+Cisco 2600 Series|1998
+Cisco 3600 Series|1996
+Cisco 3700 Series|2002
+Cisco 3800 Series|2004
+Cisco 1800 ISR|2004
+Cisco 2800 ISR|2004
+Cisco 3800 ISR|2004
+Cisco 7200 Series|1996
+Cisco 7300 Series|2003
+Cisco 7400 Series|1999
+Cisco 7500 Series|1995
+Cisco 7600 Series|2002
+Cisco 10000 Series|2001
+Cisco 12000 Series|1999
+Cisco 1400 Series|1999
+Cisco 1900 ISR|2009
+Cisco 2900 ISR|2009
+Cisco 3900 ISR|2009
+Cisco 800 Series|1998
+Cisco 800 ISR|2013
+Cisco 900 ISR|2015
+Cisco 1100 ISR|2017
+Cisco 4000 ISR|2013
+Cisco 4200 ISR|2014
+Cisco 4300 ISR|2014
+Cisco 4400 ISR|2013
+Cisco ASR 1000|2008
+Cisco ASR 900|2011
+Cisco ASR 920|2014
+Cisco ASR 9000|2008
+Cisco ASR 901|2011
+Cisco ASR 1001|2012
+Cisco ASR 1002|2008
+Cisco ASR 1004|2008
+Cisco ASR 1006|2008
+Cisco ASR 1009|2015
+Cisco ASR 1013|2015
+Cisco NCS 500|2015
+Cisco NCS 540|2018
+Cisco NCS 560|2018
+Cisco NCS 5500|2015
+Cisco NCS 5700|2019
+Cisco NCS 6000|2013
+Cisco CRS-1|2004
+Cisco CRS-3|2010
+Cisco CRS-X|2013
+Cisco Catalyst 8200|2020
+Cisco Catalyst 8300|2020
+Cisco Catalyst 8500|2020
+Cisco Catalyst 8500L|2021
+Cisco 8000 Series|2020
+Cisco 8100 Secure Router|2023
+Cisco 8200 Secure Router|2023
+Cisco 8300 Secure Router|2023
+Cisco 8400 Secure Router|2023
+Cisco 8500 Secure Router|2023
+Cisco 8600 Secure Router|2023
+Cisco IR1100|2019
+Cisco IR1800|2021
+Cisco IR8300|2022
+Cisco IR8100|2022
+Cisco ESR6300|2019
+Cisco Meraki MX|2012
+CATALOG),
+            'switch' => self::parseModelLines(<<<'CATALOG'
+Cisco Catalyst 1600|1995
+Cisco Catalyst 1700|1996
+Cisco Catalyst 1900|1996
+Cisco Catalyst 2100|1997
+Cisco Catalyst 2200|1997
+Cisco Catalyst 2900|1998
+Cisco Catalyst 2900 XL|1998
+Cisco Catalyst 2900 LRE|2001
+Cisco Catalyst 2940|2003
+Cisco Catalyst 2950|2001
+Cisco Catalyst 2955|2003
+Cisco Catalyst 2960|2006
+Cisco Catalyst 2960-S|2010
+Cisco Catalyst 2960-C|2010
+Cisco Catalyst 2960-X|2013
+Cisco Catalyst 2960-XR|2014
+Cisco Catalyst 2960-L|2016
+Cisco Catalyst 2960-Plus|2011
+Cisco Catalyst 2970|2004
+Cisco Catalyst 2975|2008
+Cisco Catalyst 3560|2003
+Cisco Catalyst 3560-E|2007
+Cisco Catalyst 3560-X|2010
+Cisco Catalyst 3560-C|2011
+Cisco Catalyst 3560-CX|2015
+Cisco Catalyst 3560-F|2009
+Cisco Catalyst 3650|2013
+Cisco Catalyst 3750|2003
+Cisco Catalyst 3750-E|2007
+Cisco Catalyst 3750-X|2010
+Cisco Catalyst 3750 Metro|2005
+Cisco Catalyst 3850|2013
+Cisco Catalyst 4500|1999
+Cisco Catalyst 4500-E|2006
+Cisco Catalyst 4500-X|2011
+Cisco Catalyst 4900|2004
+Cisco Catalyst 5000|1993
+Cisco Catalyst 5500|1996
+Cisco Catalyst 6000|1999
+Cisco Catalyst 6500|1999
+Cisco Catalyst 6500-E|2007
+Cisco Catalyst 6800|2013
+Cisco Catalyst 6807-XL|2014
+Cisco Catalyst 6900|2010
+Cisco Catalyst 8500|1998
+Cisco Catalyst 9200|2018
+Cisco Catalyst 9200L|2018
+Cisco Catalyst 9200CX|2022
+Cisco Catalyst 9300|2017
+Cisco Catalyst 9300L|2018
+Cisco Catalyst 9300X|2021
+Cisco Catalyst 9400|2017
+Cisco Catalyst 9400X|2022
+Cisco Catalyst 9500|2017
+Cisco Catalyst 9500X|2022
+Cisco Catalyst 9600|2019
+Cisco Catalyst 9600X|2022
+Cisco Catalyst 9350 Smart Switch|2025
+Cisco Catalyst 9550 Smart Switch|2025
+Cisco Catalyst 9610 Smart Switch|2025
+Cisco Nexus 1000V|2009
+Cisco Nexus 2000|2009
+Cisco Nexus 3000|2010
+Cisco Nexus 4000|2008
+Cisco Nexus 5000|2008
+Cisco Nexus 6000|2013
+Cisco Nexus 7000|2008
+Cisco Nexus 9000|2013
+Cisco MDS 9000|2002
+Cisco Business 100 Series|2019
+Cisco Business 200 Series|2019
+Cisco Business 250 Series|2020
+Cisco Business 350 Series|2020
+Cisco Catalyst 1000|2019
+Cisco Catalyst 1200|2024
+Cisco Catalyst 1300|2024
+Cisco Catalyst 1300X|2025
+Cisco IE 2000|2008
+Cisco IE 3000|2006
+Cisco IE 4000|2014
+Cisco IE 4010|2015
+Cisco IE 5000|2015
+Cisco IE 3100|2022
+Cisco IE 3200|2019
+Cisco IE 3300|2019
+Cisco IE 3400|2019
+Cisco IE 3500|2023
+Cisco IE 9300|2023
+Cisco Meraki MS|2012
+CATALOG),
+            'cme' => [],
+            'other' => [],
+        ];
+    }
+
+    private static function parseModelLines($lines)
+    {
+        $models = [];
+        foreach (preg_split('/\r\n|\r|\n/', trim($lines)) as $line) {
+            if ($line === '') continue;
+            $parts = explode('|', $line, 2);
+            if (count($parts) === 2) $models[$parts[0]] = $parts[1];
+        }
+        return $models;
+    }
 
     /**
      * Valida/sanitiza o formulário e produz a linha para gravação (segredos já criptografados).
@@ -64,10 +248,16 @@ final class DeviceService
         $authType = isset($in['auth_type']) && $in['auth_type'] === 'key' ? 'key' : 'password';
         $os       = isset($in['operating_system']) && in_array($in['operating_system'], self::OS_LIST, true) ? $in['operating_system'] : 'IOS';
         $type     = isset($in['device_type']) && in_array($in['device_type'], self::TYPE_LIST, true) ? $in['device_type'] : 'router';
+        $model    = $text('model', 100);
+        $catalog  = self::modelCatalog();
+        $legacyModel = $existing && $existing['device_type'] === $type && $existing['model'] === $model;
+        if ($model !== '' && !empty($catalog[$type]) && !isset($catalog[$type][$model]) && !$legacyModel) {
+            $errors[] = __('Selecione um modelo disponível para o tipo de equipamento escolhido.', 'cisco-network-manager');
+        }
 
         $row = [
             'name' => $name, 'hostname' => $hostname, 'ip_address' => $ip, 'port' => $port, 'vendor' => 'Cisco',
-            'username' => $username, 'auth_type' => $authType, 'device_type' => $type, 'model' => $text('model', 100),
+            'username' => $username, 'auth_type' => $authType, 'device_type' => $type, 'model' => $model,
             'operating_system' => $os,
             'ssh_compat' => isset($in['ssh_compat']) && $in['ssh_compat'] === 'legacy' ? 'legacy' : 'auto',
             'status' => isset($in['status']) && $in['status'] === 'inactive' ? 'inactive' : 'active',
@@ -264,6 +454,7 @@ final class DeviceService
         if (!$router) {
             return ['status' => 'error', 'message' => __('Equipamento não encontrado.', 'cisco-network-manager')];
         }
+        Logger::log('device.test.attempt', ['router_id' => $id, 'protocol' => 'SSH', 'status' => 'pending', 'result_summary' => 'teste de conexão iniciado']);
         $wait = RateLimiter::authLockRemaining($id);
         if ($wait > 0) {
             return ['status' => 'locked', 'retry_after' => $wait, 'message' => sprintf(__('Autenticação bloqueada temporariamente (%d s) após falhas consecutivas.', 'cisco-network-manager'), $wait)];
@@ -296,6 +487,7 @@ final class DeviceService
             $conn = new Connection($cfg + ['runtime_dir' => self::runtimeDirOrEmpty()]);
             $conn->connect();
             $cli = new CliSession($conn, $cfg['enable_secret']);
+            $cli->setAuditContext(['user_id' => get_current_user_id(), 'router_id' => $id, 'protocol' => 'ssh', 'category' => 'connection_test']);
             $cli->start();
             $info = CiscoParser::version($cli->run('show version', 25));
             $prompt = $cli->prompt();

@@ -1,5 +1,9 @@
 /* Cisco Network Manager — estilos das telas de administração */
 
+/* O Bootstrap Reboot define branco no body. Preserve o fundo padrão do painel WP. */
+body.wp-admin { background-color: #f0f0f1; }
+.wp-admin .cnm-wrap { background-color: #f0f0f1; }
+
 .cnm-wrap { --cnm-ok: #1a7f37; --cnm-err: #cf222e; --cnm-warn: #9a6700; --cnm-info: #2271b1; --cnm-off: #646970;
     --cnm-border: #dcdcde; --cnm-bg: #fff; --cnm-muted: #646970; }
 .cnm-wrap h2 { margin-top: 1.4em; }
@@ -98,6 +102,37 @@
 .cnm-status--connecting i { background: #f0b849; animation: cnm-blink 1s infinite; }
 .cnm-status--error i { background: var(--cnm-err); }
 .cnm-device-id { font-family: Consolas, "DejaVu Sans Mono", Menlo, monospace; color: var(--cnm-muted); }
+
+/* barras e formulários compactos */
+.cnm-devices-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 12px; }
+.cnm-devices-toolbar .cnm-device-search-wrap { flex: 1 1 auto; }
+.cnm-devices-toolbar .cnm-device-search-wrap input { width: min(100%, 420px); }
+.cnm-device-form-grid { width: 100%; border-collapse: separate; border-spacing: 10px 8px; }
+.cnm-device-form-grid tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.cnm-device-form-grid tr { display: block; min-width: 0; padding: 10px 12px; border: 1px solid var(--cnm-border); border-radius: 6px; background: #fff; }
+.cnm-device-form-grid th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); border: 0; }
+.cnm-device-form-grid td { display: block; padding: 0; }
+.cnm-device-form-grid input.form-control, .cnm-device-form-grid select.form-select, .cnm-device-form-grid textarea.form-control { width: 100%; max-width: none; }
+.cnm-device-form-grid .cnm-auth--key, .cnm-device-form-grid tr:has(textarea) { grid-column: 1 / -1; }
+.cnm-settings .cnm-subnav { gap: 4px; border-bottom-color: var(--cnm-border); }
+.cnm-settings .cnm-subnav .nav-link { color: #2271b1; }
+.cnm-settings .cnm-subnav .nav-link.active { color: #1d2327; font-weight: 600; }
+.cnm-settings .form-table { margin: 8px 0 18px; background: #fff; border: 1px solid var(--cnm-border); border-radius: 6px; }
+.cnm-settings .form-table th, .cnm-settings .form-table td { padding: 12px 14px; }
+.cnm-settings .form-table th { width: 260px; }
+.cnm-settings .form-table input[type="text"], .cnm-settings .form-table input[type="number"], .cnm-settings .form-table textarea { max-width: 100%; }
+.cnm-settings .cnm-matrix { background: #fff; border: 1px solid var(--cnm-border); border-radius: 6px; }
+.cnm-settings .cnm-help { padding: 10px 12px; background: #fff; border: 1px solid var(--cnm-border); border-radius: 6px; }
+.cnm-audit-filters { margin: 0 0 12px; }
+.cnm-audit-export-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+#cnm-audit-table td { vertical-align: top; }
+@media (max-width: 782px) {
+    .cnm-devices-toolbar { align-items: stretch; flex-direction: column; }
+    .cnm-devices-toolbar .cnm-device-search-wrap input { width: 100%; }
+    .cnm-device-form-grid tbody { grid-template-columns: minmax(0, 1fr); }
+    .cnm-device-form-grid .cnm-auth--key, .cnm-device-form-grid tr:has(textarea) { grid-column: auto; }
+    .cnm-settings .form-table th { width: auto; }
+}
 @keyframes cnm-blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .cnm-status--connecting i { animation: none; } }
 

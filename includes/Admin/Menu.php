@@ -24,6 +24,7 @@ final class Menu
             'cnm-sessions'   => ['title' => __('Sessões', 'cisco-network-manager'), 'cap' => C::TERMINAL, 'tpl' => 'sessions'],
             'cnm-favorites'  => ['title' => __('Favoritos', 'cisco-network-manager'), 'cap' => C::TERMINAL, 'tpl' => 'favorites'],
             'cnm-logs'       => ['title' => __('Logs', 'cisco-network-manager'), 'cap' => C::VIEW_LOGS, 'tpl' => 'logs'],
+            'cnm-audit'      => ['title' => __('Auditoria', 'cisco-network-manager'), 'cap' => C::VIEW_LOGS, 'tpl' => 'audit'],
             'cnm-settings'   => ['title' => __('Configurações', 'cisco-network-manager'), 'cap' => C::MANAGE_SETTINGS, 'tpl' => 'settings'],
         ];
     }
@@ -50,9 +51,11 @@ final class Menu
         }
         $def = $pages[$slug];
         if (!current_user_can($def['cap'])) {
+            if ($slug === 'cnm-audit' || $slug === 'cnm-logs') \CiscoNM\Services\Logger::log('logs.audit_access_denied', ['status' => 'denied', 'result_summary' => 'capability insuficiente']);
             wp_die(esc_html__('Você não tem permissão para acessar esta página.', 'cisco-network-manager'), 403);
         }
         if (!IpGuard::clientAllowed()) {
+            if ($slug === 'cnm-audit' || $slug === 'cnm-logs') \CiscoNM\Services\Logger::log('logs.audit_access_denied', ['status' => 'denied', 'result_summary' => 'IP não autorizado']);
             wp_die(esc_html__('Seu endereço IP não está autorizado a usar o Cisco Network Manager.', 'cisco-network-manager'), 403);
         }
         echo '<div class="wrap cnm-wrap">';

@@ -6,6 +6,7 @@
 namespace CiscoNM\Rest;
 
 use CiscoNM\Database\LogRepository;
+use CiscoNM\Database\CommandAuditRepository;
 use CiscoNM\Database\MonitoringRepository;
 use CiscoNM\Database\RouterRepository;
 use CiscoNM\Database\SessionRepository;
@@ -118,7 +119,7 @@ final class MonitoringController extends BaseController
             'ops_per_day' => LogRepository::operationsPerDay(7),
             'connections' => $canLogs ? $fmt(LogRepository::recent(8, ['session.open', 'session.close'])) : [],
             'operations' => $canLogs ? $fmt(LogRepository::recent(8, ['terminal.command', 'query'])) : [],
-            'auth_failures' => $canLogs ? $fmt(LogRepository::recent(8, ['auth.failure', 'hostkey.mismatch'])) : [],
+            'top_commands' => $canLogs ? CommandAuditRepository::topCommandsLast30Days() : [],
         ]);
     }
 }

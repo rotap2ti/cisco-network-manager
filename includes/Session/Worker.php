@@ -134,6 +134,15 @@ final class Worker
         $conn->connect();
 
         $this->cli = new CliSession($conn, $c['enable_secret'] ?? '');
+        $this->cli->setAuditCallback(function ($event) {
+            $attempt = ($event['event_type'] ?? '') === 'attempt';
+            return $this->audit([
+                'ev' => $attempt ? 'command_attempt' : 'command', 'cmd' => (string) ($event['command'] ?? ''),
+                'ok' => true,
+                'cat' => (string) ($event['category'] ?? 'system'), 'status' => (string) ($event['status'] ?? 'ok'),
+                'ms' => (int) ($event['execution_time'] ?? 0), 'reason' => (string) ($event['error_message'] ?? ''),
+            ]);
+        });
         $this->cli->start((int) $c['cols'], (int) $c['rows'], false);
         $this->shell = $this->cli->shell();
 
@@ -372,6 +381,11 @@ final class Worker
             $this->audit(['ev' => 'command', 'cmd' => $shown, 'ok' => false, 'cat' => $v['category'], 'reason' => $v['reason'], 'mode' => $this->cliMode]);
             $this->inject("\r" . $this->prompt . $this->printable($line) . "\r\n\x1b[31m% [CNM] Comando bloqueado: " . $v['reason'] . "\x1b[0m\r\n" . $this->prompt);
             return ['ok' => true, 'accepted' => false, 'category' => $v['category'], 'reason' => $v['reason'], 'st' => $this->status()];
+        }
+
+        // Persist the attempt before sending bytes to the device. Fail closed if evidence cannot be written.
+        if (!$this->audit(['ev' => 'command_attempt', 'cmd' => $shown, 'cat' => $v['category'], 'mode' => $this->cliMode])) {
+            return ['ok' => false, 'accepted' => false, 'error' => 'audit_unavailable', 'st' => $this->status()];
         }
 
         $this->inject("\r" . $this->prompt); // o navegador já apagou a linha digitada; o eco real vem do equipamento
@@ -725,10 +739,11 @@ final class Worker
     private function audit(array $event)
     {
         $event = ['t' => time(), 'sid' => (int) $this->cfg['session_id']] + $event;
-        @file_put_contents(
+        $written = @file_put_contents(
             $this->cfg['audit_file'],
             json_encode($event, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n",
             FILE_APPEND | LOCK_EX
         );
+        return $written !== false;
     }
 }

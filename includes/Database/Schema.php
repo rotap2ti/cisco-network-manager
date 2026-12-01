@@ -7,7 +7,7 @@ namespace CiscoNM\Database;
 
 final class Schema
 {
-    const DB_VERSION = '1.1.0';
+    const DB_VERSION = '1.3.0';
     const OPTION     = 'cnm_db_version';
 
     public static function table($name)
@@ -18,7 +18,7 @@ final class Schema
 
     public static function tables()
     {
-        return ['routers', 'sessions', 'logs', 'monitoring', 'favorites'];
+        return ['routers', 'sessions', 'logs', 'command_audit', 'monitoring', 'favorites'];
     }
 
     public static function install()
@@ -30,6 +30,7 @@ final class Schema
         $routers = self::table('routers');
         $sessions = self::table('sessions');
         $logs = self::table('logs');
+        $commandAudit = self::table('command_audit');
         $monitoring = self::table('monitoring');
         $favorites = self::table('favorites');
 
@@ -62,6 +63,38 @@ final class Schema
   KEY ip_address (ip_address)
 ) {$charset};");
 
+        dbDelta("CREATE TABLE {$commandAudit} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  router_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  router_hostname varchar(100) NOT NULL DEFAULT '',
+  router_ip varchar(191) NOT NULL DEFAULT '',
+  router_vendor varchar(30) NOT NULL DEFAULT '',
+  session_id bigint(20) unsigned NULL,
+  source_log_id bigint(20) unsigned NULL,
+  command text NOT NULL,
+  event_type varchar(12) NOT NULL DEFAULT 'result',
+  category varchar(20) NOT NULL DEFAULT '',
+  protocol varchar(12) NOT NULL DEFAULT '',
+  status varchar(20) NOT NULL DEFAULT 'ok',
+  severity varchar(12) NOT NULL DEFAULT 'info',
+  execution_time int(10) unsigned NULL,
+  return_code varchar(40) NOT NULL DEFAULT '',
+  error_message varchar(255) NOT NULL DEFAULT '',
+  result_summary varchar(255) NOT NULL DEFAULT '',
+  client_ip varchar(45) NOT NULL DEFAULT '',
+  chain_prev char(64) NOT NULL DEFAULT '',
+  chain_hash char(64) NOT NULL DEFAULT '',
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY user_created (user_id,created_at),
+  KEY router_created (router_id,created_at),
+  KEY session_created (session_id,created_at),
+  UNIQUE KEY source_log_id (source_log_id),
+  KEY status_created (status,created_at),
+  KEY created_at (created_at)
+) {$charset};");
+
         dbDelta("CREATE TABLE {$sessions} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   session_token_hash char(64) NOT NULL,
@@ -86,6 +119,9 @@ final class Schema
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL DEFAULT 0,
   router_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  router_hostname varchar(100) NOT NULL DEFAULT '',
+  router_ip varchar(191) NOT NULL DEFAULT '',
+  router_vendor varchar(30) NOT NULL DEFAULT '',
   session_id bigint(20) unsigned NULL,
   operation varchar(40) NOT NULL,
   command text NULL,
@@ -93,12 +129,20 @@ final class Schema
   execution_time int(10) unsigned NULL,
   result_summary varchar(255) NOT NULL DEFAULT '',
   client_ip varchar(45) NOT NULL DEFAULT '',
+  protocol varchar(12) NOT NULL DEFAULT '',
+  severity varchar(12) NOT NULL DEFAULT 'info',
+  return_code varchar(40) NOT NULL DEFAULT '',
+  error_message varchar(255) NOT NULL DEFAULT '',
+  chain_prev char(64) NOT NULL DEFAULT '',
+  chain_hash char(64) NOT NULL DEFAULT '',
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY router_created (router_id,created_at),
   KEY user_created (user_id,created_at),
   KEY operation_status (operation,status,created_at),
-  KEY created_at (created_at)
+  KEY created_at (created_at),
+  KEY session_created (session_id,created_at),
+  KEY severity_created (severity,created_at)
 ) {$charset};");
 
         dbDelta("CREATE TABLE {$monitoring} (
@@ -131,6 +175,9 @@ final class Schema
             'user_id' => 0, 'name' => 'VLANs', 'command' => 'show vlan brief', 'description' => 'VLANs (switches)', 'device_type' => '',
         ]);
 
+        LogRepository::backfillChain();
+        CommandAuditRepository::migrateLegacyCommands();
+
         update_option(self::OPTION, self::DB_VERSION, false);
     }
 
@@ -148,6 +195,7 @@ final class Schema
             $wpdb->query('DROP TABLE IF EXISTS ' . self::table($t)); // phpcs:ignore WordPress.DB.PreparedSQL
         }
         delete_option(self::OPTION);
+        delete_option('cnm_command_audit_migrated');
     }
 
     /** Data/hora atual em UTC no formato do MySQL. */

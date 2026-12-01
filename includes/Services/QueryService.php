@@ -29,27 +29,31 @@ final class QueryService
      */
     public static function kinds()
     {
-        return [
-            'info' => ['label' => 'Informações', 'cap' => Capabilities::VIEW, 'commands' => [
-                ['show version', 'version'], ['show inventory', 'inventory'], ['show clock', null], ['show users', null],
-            ]],
-            'running_config' => ['label' => 'Configuração atual', 'cap' => Capabilities::VIEW_CONFIG, 'commands' => [['show running-config', null]]],
-            'startup_config' => ['label' => 'Configuração de inicialização', 'cap' => Capabilities::VIEW_CONFIG, 'commands' => [['show startup-config', null]]],
-            'interfaces' => ['label' => 'Interfaces', 'cap' => Capabilities::VIEW, 'commands' => [
-                ['show ip interface brief', 'interfacesBrief'], ['show interfaces description', 'interfacesDescription'], ['show interfaces status', 'interfacesStatus'],
-            ]],
-            'interfaces_detail' => ['label' => 'Interfaces (detalhado)', 'cap' => Capabilities::VIEW, 'commands' => [['show interfaces', null]]],
-            'routes' => ['label' => 'Rotas', 'cap' => Capabilities::VIEW, 'commands' => [
-                ['show ip route', 'routes'], ['show ip route summary', null], ['show ip protocols', null],
-            ]],
-            'resources' => ['label' => 'CPU e memória', 'cap' => Capabilities::VIEW, 'commands' => [
-                ['show processes cpu', 'cpu'], ['show processes memory', 'memory'], ['show memory statistics', 'memory'],
-            ]],
-            'neighbors' => ['label' => 'Vizinhos', 'cap' => Capabilities::VIEW, 'commands' => [
-                ['show cdp neighbors detail', 'cdpDetail'], ['show lldp neighbors detail', 'lldpDetail'],
-            ]],
-            'vlans' => ['label' => 'VLANs', 'cap' => Capabilities::VIEW, 'device_types' => ['switch'], 'commands' => [['show vlan brief', 'vlanBrief']]],
-        ];
+        static $kinds = null;
+        if ($kinds !== null) return $kinds;
+        $kinds = [];
+        $directory = defined('CNM_DIR') ? CNM_DIR . 'includes/QueryModules/' : dirname(__DIR__) . '/QueryModules/';
+        $files = glob($directory . '*.php') ?: [];
+        sort($files, SORT_STRING);
+        foreach ($files as $file) {
+            $module = (static function ($path) {
+                $kind = $name = $cap = null;
+                $devices = $commands = [];
+                include $path;
+                return compact('kind', 'name', 'cap', 'devices', 'commands');
+            })($file);
+            if (!is_array($module) || !is_string($module['kind']) || !preg_match('/^[a-z][a-z0-9_]{0,39}$/', $module['kind'])
+                || !is_string($module['name']) || !in_array($module['cap'], [Capabilities::VIEW, Capabilities::VIEW_CONFIG], true)
+                || !is_array($module['devices']) || !$module['devices'] || !is_array($module['commands']) || !$module['commands']) {
+                continue;
+            }
+            $devices = array_values(array_intersect($module['devices'], DeviceService::TYPE_LIST));
+            if (!$devices) continue;
+            $kinds[$module['kind']] = [
+                'label' => $module['name'], 'cap' => $module['cap'], 'device_types' => $devices, 'commands' => $module['commands'],
+            ];
+        }
+        return $kinds;
     }
 
     /**
@@ -95,11 +99,13 @@ final class QueryService
             $conn = new Connection($cfg + ['runtime_dir' => self::runtimeDir()]);
             $conn->connect();
             $cli = new CliSession($conn, $cfg['enable_secret']);
+            $cli->setAuditContext(['user_id' => $userId, 'router_id' => $routerId, 'protocol' => 'ssh', 'category' => 'query']);
             $cli->start();
             $priv = $cli->isPrivileged();
 
             foreach ($def['commands'] as $c) {
-                $results[] = self::runCommand($cli, $c[0], $c[1]);
+                $item = self::runCommand($cli, $c[0], $c[1]);
+                $results[] = $item;
             }
             $cli->close();
         } catch (SshException $e) {
@@ -111,7 +117,7 @@ final class QueryService
                 Logger::log('hostkey.mismatch', ['user_id' => $userId, 'router_id' => $routerId, 'status' => 'blocked', 'result_summary' => $e->getMessage()]);
             }
             RouterRepository::markCheck($routerId, $e->reason() !== 'unreachable');
-            Logger::log('query', ['user_id' => $userId, 'router_id' => $routerId, 'status' => 'error', 'result_summary' => $kind . ': ' . $e->getMessage()]);
+            Logger::log('query', ['user_id' => $userId, 'router_id' => $routerId, 'protocol' => 'SSH', 'status' => 'error', 'error_message' => $e->getMessage(), 'result_summary' => $kind . ': ' . $e->getMessage()]);
             return new \WP_Error('cnm_ssh_' . $e->reason(), $e->getMessage(), ['status' => $e->reason() === 'auth_failed' ? 401 : 502, 'reason' => $e->reason(), 'fingerprint' => Connection::formatFingerprint($e->fingerprint())]);
         } catch (CredentialsException $e) {
             Lock::release('router_' . (int) $routerId);
@@ -125,8 +131,8 @@ final class QueryService
         RateLimiter::clearAuth($routerId);
         RouterRepository::markCheck($routerId, true);
         Logger::log('query', [
-            'user_id' => $userId, 'router_id' => $routerId, 'status' => 'ok', 'execution_time' => (int) round((microtime(true) - $start) * 1000),
-            'command' => implode('; ', array_map(static function ($c) { return $c[0]; }, $def['commands'])), 'result_summary' => $kind,
+            'user_id' => $userId, 'router_id' => $routerId, 'protocol' => 'SSH', 'status' => 'ok', 'execution_time' => (int) round((microtime(true) - $start) * 1000),
+            'result_summary' => $kind,
         ]);
 
         return ['kind' => $kind, 'label' => $def['label'], 'privileged' => $priv, 'collected_at' => gmdate('c'), 'results' => $results];

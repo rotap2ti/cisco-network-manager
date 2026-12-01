@@ -30,10 +30,6 @@ $canLogs = current_user_can(C::VIEW_LOGS);
             </div>
         </section>
         <?php endif; ?>
-        <section class="cnm-panel cnm-wide" aria-labelledby="cnm-h-res">
-            <h2 id="cnm-h-res"><?php esc_html_e('CPU e memória (última coleta)', 'cisco-network-manager'); ?></h2>
-            <div class="cnm-chart-box cnm-chart-box--tall"><canvas id="cnm-chart-resources" role="img" aria-label="<?php esc_attr_e('Gráfico de CPU e memória por equipamento', 'cisco-network-manager'); ?>"></canvas></div>
-        </section>
     </div>
 
     <section class="cnm-panel" aria-labelledby="cnm-h-devices">
@@ -62,8 +58,8 @@ $canLogs = current_user_can(C::VIEW_LOGS);
             <ul id="cnm-last-operations" class="cnm-feed"></ul>
         </section>
         <section class="cnm-panel" aria-labelledby="cnm-h-fail">
-            <h2 id="cnm-h-fail"><?php esc_html_e('Falhas de autenticação e chaves de host', 'cisco-network-manager'); ?></h2>
-            <ul id="cnm-auth-failures" class="cnm-feed"></ul>
+            <h2 id="cnm-h-fail"><?php esc_html_e('10 comandos mais executados (últimos 30 dias)', 'cisco-network-manager'); ?></h2>
+            <ul id="cnm-top-commands" class="cnm-feed"></ul>
         </section>
     </div>
     <?php endif; ?>
