@@ -123,10 +123,18 @@ body.wp-admin { background-color: #f0f0f1; }
 .cnm-settings .form-table input[type="text"], .cnm-settings .form-table input[type="number"], .cnm-settings .form-table textarea { max-width: 100%; }
 .cnm-settings .cnm-matrix { background: #fff; border: 1px solid var(--cnm-border); border-radius: 6px; }
 .cnm-settings .cnm-help { padding: 10px 12px; background: #fff; border: 1px solid var(--cnm-border); border-radius: 6px; }
-.cnm-audit-filters { margin: 0 0 12px; }
-.cnm-audit-export-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.cnm-audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: #fff; border: 1px solid var(--cnm-border); border-radius: 8px; }
+.cnm-audit-date-field { display: grid; gap: 4px; }
+.cnm-audit-date-field label { margin: 0; font-weight: 600; }
+.cnm-audit-date-field input { min-height: 36px; padding: 4px 8px; border: 1px solid #8c8f94; border-radius: 4px; }
+.cnm-audit-filters > .button { min-height: 36px; }
+.cnm-audit-filters .cnm-audit-export { margin-left: auto; }
 #cnm-audit-table td { vertical-align: top; }
 @media (max-width: 782px) {
+    .cnm-audit-filters { align-items: stretch; }
+    .cnm-audit-date-field { flex: 1 1 150px; }
+    .cnm-audit-filters > .button { flex: 1 1 auto; text-align: center; }
+    .cnm-audit-filters .cnm-audit-export { margin-left: 0; }
     .cnm-devices-toolbar { align-items: stretch; flex-direction: column; }
     .cnm-devices-toolbar .cnm-device-search-wrap input { width: 100%; }
     .cnm-device-form-grid tbody { grid-template-columns: minmax(0, 1fr); }

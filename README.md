@@ -41,7 +41,7 @@ Plugins de gerenciamento de rede costumam depender de um servidor intermediário
 | 📈 **Monitoramento** | WP-Cron coleta CPU, memória, uptime e interfaces; gráficos e histórico |
 | 👥 **Sessões** | Limites por usuário/equipamento/global, expiração por inatividade, encerramento administrativo |
 | ⭐ **Favoritos** | Comandos frequentes, executados pela mesma política de comandos |
-| 🧾 **Auditoria** | Quem, quando, onde, o quê — com segredos mascarados |
+| 🧾 **Auditoria** | Filtro por período e usuário, atualização ao vivo e exportação CSV/PDF com segredos mascarados |
 
 ---
 
@@ -209,15 +209,13 @@ Lista completa e solução de problemas no [README do plugin](README.md).
 
 ## Testes
 
+O repositório não contém suíte PHPUnit, testes JavaScript ou scripts de integração automatizados. Para conferir a sintaxe PHP:
+
 ```bash
-php tests/run.php                              # unitários
-php tests/e2e/worker.php                       # worker real contra SSH real
-node tests/js/line-editor.test.js              # editor de linha vs. emulador xterm
-node tests/js/terminal.integration.test.js     # terminal completo
-python3 tests/wp/smoke_http.py                 # WordPress real + MariaDB
+find . -name '*.php' -not -path './assets/vendor/*' -print0 | xargs -0 -n1 php -l
 ```
 
-Última execução: 219 + 64 + 119 + 81 + 117 verificações, 0 falhas.
+Na instalação, confira **Cisco NM → Configurações → Requisitos** e valide as telas, endpoints REST e conexões de laboratório afetados. A auditoria usa o pacote Composer `datatables/datatables`; Bootstrap continua sendo fornecido por `twbs/bootstrap`. Os pacotes são instalados no diretório pai do plugin com `composer require datatables/datatables twbs/bootstrap:^5.2.3`.
 
 ---
 

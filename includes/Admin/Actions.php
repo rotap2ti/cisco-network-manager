@@ -30,7 +30,7 @@ final class Actions
         add_action('admin_post_cnm_audit_export', [__CLASS__, 'auditExport']);
     }
 
-    /** Exporta apenas o conjunto de eventos permitido ao auditor; CSV e PDF textual autocontido. */
+    /** Exporta a trilha de auditoria exclusivamente em PDF. */
     public static function auditExport()
     {
         if (!is_user_logged_in() || !current_user_can(C::VIEW_LOGS) || !IpGuard::clientAllowed()) {
@@ -38,46 +38,77 @@ final class Actions
             wp_die(esc_html__('Você não tem permissão para exportar auditoria.', 'cisco-network-manager'), 403);
         }
         check_admin_referer('cnm_audit_export');
-        Logger::log('logs.audit_export_attempt', ['status' => 'pending', 'result_summary' => 'exportação da trilha de comandos']);
         $filters = [];
         foreach (['router_id', 'user_id', 'session_id'] as $key) if (isset($_GET[$key])) $filters[$key] = absint($_GET[$key]); // phpcs:ignore WordPress.Security.NonceVerification
         foreach (['event_type', 'category', 'status', 'severity', 'q', 'from', 'to'] as $key) if (isset($_GET[$key])) $filters[$key] = sanitize_text_field(wp_unslash($_GET[$key])); // phpcs:ignore WordPress.Security.NonceVerification
+        $userId = isset($filters['user_id']) ? (int) $filters['user_id'] : 0;
+        $user = $userId ? get_userdata($userId) : false;
+        $baseName = $user ? sanitize_file_name(remove_accents($user->display_name)) : 'auditoria_interna';
+        $baseName = strtolower(str_replace(' ', '_', $baseName));
         $rows = \CiscoNM\Database\CommandAuditRepository::query($filters, 1, 5000)['rows'];
-        Logger::log('logs.audit_export', ['status' => 'ok', 'result_summary' => 'formato=' . sanitize_key($_GET['format'] ?? 'csv') . '; registros=' . count($rows)]);
-        $format = isset($_GET['format']) ? sanitize_key($_GET['format']) : 'csv'; // phpcs:ignore WordPress.Security.NonceVerification
-        if ($format === 'pdf') {
-            $lines = ['Cisco Network Manager - Auditoria', 'Registros: ' . count($rows), ''];
-            foreach ($rows as $row) {
-                $lines[] = sprintf('#%d %s | %s | user:%d (%s)', $row['id'], $row['created_at'], $row['event_type'], $row['user_id'], $row['user_name']);
-                $lines[] = sprintf('Equipamento #%d: %s / %s / %s | origem: %s | protocolo: %s | sessão: %s', $row['router_id'], $row['router_hostname'], $row['router_ip'], $row['router_vendor'], $row['client_ip'], $row['protocol'], $row['session_id']);
-                $lines[] = sprintf('Resultado: %s | criticidade: %s | código: %s | %s', $row['status'], $row['severity'], $row['return_code'], $row['error_message'] ?: $row['result_summary']);
-                if (!empty($row['command'])) $lines[] = 'Comando: ' . $row['command'];
-                $lines[] = 'Integridade: ' . $row['chain_hash']; $lines[] = '';
-            }
-            $pdf = self::makeAuditPdf($lines);
-            header('Content-Type: application/pdf'); header('Content-Disposition: attachment; filename="cnm-auditoria.pdf"'); header('Content-Length: ' . strlen($pdf)); echo $pdf; exit;
+        Logger::log('logs.audit_export', ['status' => 'ok', 'result_summary' => 'formato=pdf; registros=' . count($rows)]);
+        $range = !empty($filters['from']) || !empty($filters['to'])
+            ? 'Período: ' . ($filters['from'] ?: 'início') . ' a ' . ($filters['to'] ?: 'atual')
+            : 'Período: todos os registros';
+        $lines = [
+            ['kind' => 'title', 'text' => 'Relatório de auditoria'],
+            ['kind' => 'meta', 'text' => 'Cisco Network Manager  |  ' . $range],
+            ['kind' => 'meta', 'text' => 'Registros: ' . count($rows) . '  |  Gerado em: ' . wp_date('d/m/Y H:i')],
+            ['kind' => 'meta', 'text' => 'Colunas: ID · Data/hora · Usuário · Equipamento · Protocolo · Sessão · Evento · Categoria · Comando · Status / criticidade · Resultado/erro · Duração (ms) · IP'],
+            ['kind' => 'space', 'text' => ''],
+        ];
+        foreach ($rows as $row) {
+            $lines[] = ['kind' => 'entry', 'text' => sprintf('ID: #%d  |  Data/hora: %s', $row['id'], View::localTime($row['created_at']))];
+            $lines[] = ['kind' => 'body', 'text' => 'Usuário: ' . ($row['user_name'] ?: ((int) $row['user_id'] ? '#' . $row['user_id'] : 'Sistema (automático)'))];
+            $lines[] = ['kind' => 'body', 'text' => sprintf('Equipamento: #%d %s · %s · %s', $row['router_id'], $row['router_hostname'], $row['router_ip'], $row['router_vendor'])];
+            $lines[] = ['kind' => 'body', 'text' => sprintf('Protocolo: %s  |  Sessão: %s  |  Evento: %s  |  Categoria: %s', strtoupper($row['protocol']), $row['session_id'] ?: '—', $row['event_type'], $row['category'] ?: '—')];
+            if (!empty($row['command'])) $lines[] = ['kind' => 'body', 'text' => 'Comando: ' . $row['command']];
+            $lines[] = ['kind' => 'body', 'text' => sprintf('Status / criticidade: %s / %s', $row['status'], $row['severity'])];
+            $summary = $row['error_message'] ?: $row['result_summary'];
+            if ($summary !== '') $lines[] = ['kind' => 'body', 'text' => 'Resultado: ' . $summary];
+            $lines[] = ['kind' => 'body', 'text' => 'Duração (ms): ' . ($row['execution_time'] === null ? '—' : $row['execution_time'])];
+            $lines[] = ['kind' => 'body', 'text' => 'IP: ' . $row['client_ip']];
+            $lines[] = ['kind' => 'space', 'text' => ''];
         }
-        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="cnm-auditoria.csv"');
-        $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['ID', 'Data UTC', 'Usuário', 'Equipamento', 'Hostname', 'IP equipamento', 'Fabricante', 'IP origem', 'Protocolo', 'Tipo', 'Categoria', 'Comando', 'Status', 'Criticidade', 'Código', 'Mensagem', 'Sessão', 'Hash']);
-        foreach ($rows as $r) fputcsv($out, [$r['id'], $r['created_at'], $r['user_name'], $r['router_id'], $r['router_hostname'], $r['router_ip'], $r['router_vendor'], $r['client_ip'], $r['protocol'], $r['event_type'], $r['category'], $r['command'], $r['status'], $r['severity'], $r['return_code'], $r['error_message'], $r['session_id'], $r['chain_hash']]);
-        fclose($out); exit;
+        $pdf = self::makeAuditPdf($lines);
+        header('Content-Type: application/pdf'); header('Content-Disposition: attachment; filename="' . $baseName . '.pdf"'); header('Content-Length: ' . strlen($pdf)); echo $pdf; exit;
     }
 
     private static function makeAuditPdf(array $lines)
     {
-        $pages = array_chunk($lines, 65);
+        $pages = [];
+        $page = [];
+        $used = 0;
+        foreach ($lines as $line) {
+            $width = $line['kind'] === 'title' ? 82 : 105;
+            $wrapped = $line['kind'] === 'space' ? [''] : explode("\n", wordwrap((string) $line['text'], $width, "\n", true));
+            foreach ($wrapped as $part) {
+                $height = $line['kind'] === 'title' ? 26 : ($line['kind'] === 'space' ? 8 : 14);
+                if ($used + $height > 700 && $page) { $pages[] = $page; $page = []; $used = 0; }
+                $page[] = ['kind' => $line['kind'], 'text' => $part, 'height' => $height];
+                $used += $height;
+            }
+        }
+        if ($page) $pages[] = $page;
         if (!$pages) $pages = [[]];
         $objects = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'];
+        $objects[2] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
         $kids = [];
         foreach ($pages as $i => $pageLines) {
             $pageObject = 4 + $i * 2; $contentObject = $pageObject + 1; $kids[] = $pageObject . ' 0 R';
-            $text = "BT /F1 8 Tf 36 800 Td 11 TL\n";
+            $text = "q 0.08 0.20 0.36 rg 36 790 540 32 re f Q\nBT 1 1 1 rg /F1 9 Tf 48 806 Td (CISCO NETWORK MANAGER  |  AUDITORIA) Tj ET\n";
+            $y = 770;
             foreach ($pageLines as $line) {
-                $line = function_exists('iconv') ? iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string) $line) : (string) $line;
-                $text .= '(' . str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', '', ' '], substr((string) $line, 0, 150)) . ") Tj T*\n";
+                $kind = $line['kind'];
+                $fontSize = $kind === 'title' ? 17 : ($kind === 'entry' ? 10 : 8);
+                $color = $kind === 'title' ? '0.08 0.20 0.36' : ($kind === 'meta' ? '0.35 0.40 0.46' : '0.12 0.15 0.19');
+                $value = function_exists('iconv') ? iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string) $line['text']) : (string) $line['text'];
+                $value = str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', '', ' '], substr((string) $value, 0, 180));
+                if ($kind === 'entry') $text .= sprintf("q 0.92 0.95 0.97 rg 36 %.1f 540 17 re f Q\n", $y - 4);
+                $text .= sprintf("BT %s rg /F1 %d Tf 42 %.1f Td (%s) Tj ET\n", $color, $fontSize, $y, $value);
+                $y -= $line['height'];
             }
-            $text .= 'ET';
+            $text .= sprintf("BT 0.45 0.48 0.52 rg /F1 8 Tf 36 24 Td (Confidencial  |  Pagina %d de %d) Tj ET", $i + 1, count($pages));
             $objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' . $contentObject . ' 0 R >>';
             $objects[] = '<< /Length ' . strlen($text) . ">>\nstream\n" . $text . "\nendstream";
         }

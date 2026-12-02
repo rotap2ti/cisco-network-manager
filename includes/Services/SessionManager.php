@@ -414,14 +414,29 @@ final class SessionManager
         if (!@rename($file, $tmp)) {
             return;
         }
-        foreach ((array) file($tmp, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $auditLines = (array) file($tmp, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $successfulCommands = [];
+        foreach ($auditLines as $auditLine) {
+            $auditEvent = json_decode($auditLine, true);
+            if (is_array($auditEvent) && ($auditEvent['ev'] ?? '') === 'command' && !empty($auditEvent['ok']) && ($auditEvent['status'] ?? '') === 'ok') {
+                $command = (string) ($auditEvent['cmd'] ?? '');
+                $successfulCommands[$command] = isset($successfulCommands[$command]) ? $successfulCommands[$command] + 1 : 1;
+            }
+        }
+        foreach ($auditLines as $line) {
             $e = json_decode($line, true);
             if (!is_array($e) || !isset($e['ev'])) {
                 continue;
             }
             $base = ['user_id' => (int) $s['user_id'], 'router_id' => (int) $s['router_id'], 'session_id' => (int) $s['id'], 'client_ip' => $s['client_ip'], 'protocol' => 'SSH', 'created_at' => gmdate('Y-m-d H:i:s', (int) ($e['t'] ?? time()))];
             if ($e['ev'] === 'command_attempt') {
-                $saved = CommandAuditor::record($base + ['command' => (string) ($e['cmd'] ?? ''), 'event_type' => 'attempt', 'category' => (string) ($e['cat'] ?? ''), 'status' => 'pending']);
+                $command = (string) ($e['cmd'] ?? '');
+                if (!empty($successfulCommands[$command])) {
+                    $successfulCommands[$command]--;
+                    $saved = true;
+                } else {
+                    $saved = CommandAuditor::record($base + ['command' => $command, 'event_type' => 'attempt', 'category' => (string) ($e['cat'] ?? ''), 'status' => 'pending']);
+                }
             } elseif ($e['ev'] === 'command') {
                 $ok     = !empty($e['ok']);
                 $status = !$ok ? 'blocked' : (in_array(($e['status'] ?? ''), ['interrupted', 'failed', 'error'], true) ? $e['status'] : 'ok');

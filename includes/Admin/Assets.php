@@ -50,19 +50,11 @@ final class Assets
                 wp_enqueue_script('cnm-tools', $js . 'tools.js', ['cnm-api'], $v, true);
                 break;
             case 'cnm-audit':
-                if (is_file($vendorRoot . 'twbs/bootstrap/dist/js/bootstrap.bundle.min.js')
-                    && is_file($vendorRoot . 'wenzhixin/bootstrap-table/dist/bootstrap-table.min.js')) {
-                    wp_enqueue_style('cnm-bootstrap-table', $vendorUrl . 'wenzhixin/bootstrap-table/dist/bootstrap-table.min.css', ['cnm-bootstrap'], '1.28.0');
-                    wp_enqueue_script('cnm-bootstrap-js', $vendorUrl . 'twbs/bootstrap/dist/js/bootstrap.bundle.min.js', ['jquery'], '5.3.9', true);
-                    wp_enqueue_script('cnm-bootstrap-table', $vendorUrl . 'wenzhixin/bootstrap-table/dist/bootstrap-table.min.js', ['jquery', 'cnm-bootstrap-js'], '1.28.0', true);
-                    wp_enqueue_script('cnm-bootstrap-table-ptbr', $vendorUrl . 'wenzhixin/bootstrap-table/dist/locale/bootstrap-table-pt-BR.min.js', ['cnm-bootstrap-table'], '1.28.0', true);
-                    $exportExtension = $vendorRoot . 'wenzhixin/bootstrap-table/dist/extensions/export/bootstrap-table-export.min.js';
-                    $auditDeps = ['cnm-api', 'cnm-bootstrap-table-ptbr'];
-                    if (is_file($exportExtension)) {
-                        wp_enqueue_script('cnm-bootstrap-table-export', $vendorUrl . 'wenzhixin/bootstrap-table/dist/extensions/export/bootstrap-table-export.min.js', ['cnm-bootstrap-table-ptbr'], '1.28.0', true);
-                        $auditDeps[] = 'cnm-bootstrap-table-export';
-                    }
-                    wp_enqueue_script('cnm-audit', $js . 'audit.js', $auditDeps, $v, true);
+                $dataTables = $vendorRoot . 'datatables/datatables/media/';
+                if (is_file($dataTables . 'js/jquery.dataTables.min.js')) {
+                    wp_enqueue_style('cnm-datatables', $vendorUrl . 'datatables/datatables/media/css/jquery.dataTables.min.css', [], '1.10.21');
+                    wp_enqueue_script('cnm-datatables', $vendorUrl . 'datatables/datatables/media/js/jquery.dataTables.min.js', ['jquery'], '1.10.21', true);
+                    wp_enqueue_script('cnm-audit', $js . 'audit.js', ['cnm-api', 'cnm-datatables'], $v, true);
                 }
                 break;
             case 'cnm-devices':
